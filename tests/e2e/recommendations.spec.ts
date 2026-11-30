@@ -179,6 +179,14 @@ test('마감된 공고는 지원 여부와 관계없이 추천 목록에서 빠�
     await page.reload();
     await expect(page.getByRole('status').filter({ hasText: '성공: 공고 74건 확인' })).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: '일부 실패' })).toHaveCount(0);
+    // 갱신 작업 없이 판정이 바뀌어도(내 AI 결과 뒤 재판정) 창을 띄워 둔 채 1분 안에 목록에 보인다.
+    await page.clock.install();
+    await page.reload();
+    await expect(page.getByRole('listitem').filter({ hasText: '곧 마감 공고' })).toBeVisible();
+    const fresh = { ...soon, postingId: 'fresh', url: 'https://www.wanted.co.kr/wd/10', title: '새로 들어온 공고' };
+    await page.route('**/api/recommendations', route => route.fulfill({ json: { items: [soon, fresh], lastJob: old } }));
+    await page.clock.runFor(61_000);
+    await expect(page.getByRole('listitem').filter({ hasText: '새로 들어온 공고' })).toBeVisible();
   } finally { await deleteAccount(page); }
 });
 
