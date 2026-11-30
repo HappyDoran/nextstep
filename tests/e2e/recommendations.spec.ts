@@ -171,6 +171,14 @@ test('마감된 공고는 지원 여부와 관계없이 추천 목록에서 빠�
     await expect(page.getByRole('listitem').filter({ hasText: '지난 공고 0' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '새로 가져오기' })).toBeDisabled();
     await expect(page.getByRole('status').filter({ hasText: '창을 닫아도 서버에서 계속합니다' })).toBeVisible();
+    // 목록이 기억한 지난 작업보다 마지막 갱신이 나중이면 마지막 갱신 결과를 보인다.
+    const old = { id: 'old', kind: 'refresh', status: '일부 실패', errorCode: null, result: { collected: 84, judged: 44 }, createdAt: '2026-11-06T00:00:00.000Z', finishedAt: '2026-11-06T00:30:00.000Z' };
+    const done = { ...job, status: '성공', result: { collected: 74, judged: 51 }, finishedAt: '2026-11-07T00:20:00.000Z' };
+    await page.route('**/api/recommendations', route => route.fulfill({ json: { items: [soon], lastJob: old } }));
+    await page.route('**/api/jobs/latest', route => route.fulfill({ json: { job: done, counts: null } }));
+    await page.reload();
+    await expect(page.getByRole('status').filter({ hasText: '성공: 공고 74건 확인' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: '일부 실패' })).toHaveCount(0);
   } finally { await deleteAccount(page); }
 });
 

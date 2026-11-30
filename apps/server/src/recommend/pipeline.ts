@@ -277,6 +277,20 @@ async function judgeFor(db: DatabaseSync, deps: PipelineDeps, userId: string, ba
   }
 }
 
+/** 같은 공고를 경로별(Codex·Claude·로컬) 조건으로 각각 판정한다. 판정 일치율 측정용이며 저장하지 않는다(verify/judge-agreement). */
+export async function judgeSamples(db: DatabaseSync, userId: string) {
+  const basis = loadUserBasis(db, userId);
+  if (!basis) return [];
+  const candidate = await candidateFacts(db, userId, defaultDeps, basis);
+  const seeker = { jobFamilies: basis.profile.jobFamilies, regions: basis.profile.regions, remoteOk: basis.profile.remoteOk, salaryMin: basis.profile.salaryMin };
+  const at = new Date().toISOString();
+  const rows = db.prepare(`SELECT p.*, s.codex AS s_codex, s.claude AS s_claude, s.local AS s_local FROM ai_samples s
+    JOIN postings p ON p.id = s.posting_id AND p.owner_user_id = s.user_id WHERE s.user_id = ? AND s.version = ?`).all(userId, REQUIREMENTS_PROMPT_VERSION) as (PostingRow & { s_codex: string | null; s_claude: string | null; s_local: string | null })[];
+  const judge = (row: PostingRow, out: string | null) => out ? classify(at, seeker, candidate, postingInput({ ...row, requirements: JSON.stringify({ ...JSON.parse(out), version: REQUIREMENTS_PROMPT_VERSION }) })).classification : null;
+  return rows.filter(row => passesFilter(rowFacts(row), basis.profile))
+    .map(row => ({ postingId: row.id, title: row.title, codex: judge(row, row.s_codex), claude: judge(row, row.s_claude), local: judge(row, row.s_local) }));
+}
+
 export function createHandler(db: DatabaseSync, deps: PipelineDeps = defaultDeps) {
   return async (job: ClaimedJob): Promise<JobOutcome> => {
     const basis = loadUserBasis(db, job.userId);

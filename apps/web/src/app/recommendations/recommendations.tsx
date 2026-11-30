@@ -92,7 +92,9 @@ function RecommendationList({ me }: { me: Me }) {
   const [limit, setLimit] = useState(PAGE);
   const [openId, setOpenId] = useState<string | null>(null);
   const busy = running || refresh.isPending || link.isPending;
-  const currentJob = job.data ?? list.data?.lastJob ?? null;
+  // 이 화면이 따라가던 작업보다 상태바의 마지막 갱신이 나중이면 그것을 보인다(창을 띄워 둔 채 다음 날 갱신이 끝난 경우).
+  const tracked = job.data ?? list.data?.lastJob ?? null;
+  const currentJob = latest && (!tracked || latest.createdAt > tracked.createdAt) ? latest : tracked;
   const all = list.data?.items ?? [];
   // 창을 며칠 띄워 둬도 D-day·마감 묶음·7일 안 필터가 맞도록 1분마다 기준 시각을 다시 잡는다.
   const [now, setNow] = useState(() => Date.now());
