@@ -10,6 +10,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { REQUIREMENTS_INSTRUCTIONS, REQUIREMENTS_PROMPT_VERSION, extractRequirements, requirementsInput, requirementsSchema, type Requirements } from '../prompts/requirements.js';
 import { hintsFrom } from '../ai/remote.js';
@@ -131,9 +132,19 @@ function createLocal(name: string, gguf: string) {
   sh('ollama', ['create', name, '-f', `${WORK}Modelfile`], { quiet: true });
 }
 
+/** Mac이 잠에서 막 깨면 네트워크가 늦게 붙는다(2026-11-29 예약 실행이 ssh 시간 초과로 실패, 알림도 못 보냄). 30초 간격으로 약 15분 기다린다. */
+async function waitServer() {
+  for (let i = 1; ; i++) {
+    try { return ssh('true'); } catch (error) { if (i >= 20) throw error; }
+    if (i === 1) log('홈서버 연결 기다리는 중');
+    await sleep(30_000);
+  }
+}
+
 async function main() {
   if (args.has('--scheduled') && state.lastRunAt && now.getTime() - Date.parse(state.lastRunAt) < 6 * 86_400_000) return log('이번 주에 이미 실행해 건너뜀');
   for (const need of [PY, `${DIR}llama.cpp/convert_hf_to_gguf.py`]) if (!existsSync(need)) throw new Error(`준비되지 않음: ${need} (docs/DEVELOPMENT.md 로컬 모델 학습)`);
+  if (!trial) await waitServer();
   mkdirSync(WORK, { recursive: true });
   mkdirSync(`${DIR}runs`, { recursive: true });
 
