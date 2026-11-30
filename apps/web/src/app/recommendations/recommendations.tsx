@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Check, ExternalLink, LoaderCircle, RefreshCw } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, buttonClass, ClassLabel, classTag, DueDate, Field, Input, Lane, Row, RowList, RowTrigger, Select, Sheet, Skeleton, StatePanel, Tag, Toggle } from '@nextstep/design-system';
@@ -76,6 +76,14 @@ function RecommendationList({ me }: { me: Me }) {
   // 다른 화면·트레이·자동 갱신이 시작한 갱신도 따라간다: 상태바가 읽는 마지막 갱신이 처리 중이면 그 작업을 조회 대상으로 삼는다.
   const latest = useLatestRefresh(me).data?.job;
   if (latest && ACTIVE_JOB.includes(latest.status) && latest.id !== jobId && !running) setJobId(latest.id);
+  // 이 화면이 따라가지 못한 갱신(창을 띄워 둔 채 잠자기 등)이 끝나도 목록을 다시 읽는다.
+  // 처음 읽은 값은 목록과 같은 시점이라 건너뛰고, 끝난 시각이 바뀔 때만 다시 읽는다.
+  const finished = latest?.finishedAt;
+  const seen = useRef(finished);
+  useEffect(() => {
+    if (seen.current === undefined) { seen.current = finished; return; }
+    if (finished && finished !== seen.current) { seen.current = finished; void client.invalidateQueries({ queryKey: ['recommendations', me.id] }); }
+  }, [finished, client, me.id]);
   const refresh = useMutation({ mutationFn: async () => jobSchema.parse(await call('postings/refresh', { method: 'POST' })), onSuccess: j => setJobId(j.id) });
   const link = useMutation({
     mutationFn: async (url: string) => jobSchema.parse(await call('postings/link', { method: 'POST', body: JSON.stringify({ url }), messages: { 400: '사람인·잡코리아·원티드·점핏 공고 상세 링크(https)를 넣으세요.', 409: '앞서 넣은 링크를 처리하는 중이에요. 끝난 뒤 다시 넣으세요.' } })),
