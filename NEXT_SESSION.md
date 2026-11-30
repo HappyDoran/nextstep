@@ -24,11 +24,10 @@ last_verified: 2026-12-01
 
 ### B. 다음 세션에서 에이전트가 할 일
 
-1. 내 AI 연결 ⑥(P1-19) 실제 흐름: 21시 갱신 또는 '지금 공고 가져오기' 뒤 운영 DB(`/srv/nextstep/data/nextstep.sqlite`, `sqlite3 -readonly`)에서 `ai_tasks` provider별 남은 수, `ai_samples`에 codex·claude가 함께 채워진 수, `postings.requirements.provider`. 같은 공고가 두 경로로 분석되고 판정이 Codex 결과로 되는지, 설정 화면 경로별 사용량.
-2. 21시 갱신 결과: 직무당 15건 수집 수·실행 시간·로컬 상한(40건) 도달 여부, 검색어 늘리기(목록 요청 수·새 공고 수), 같은 공고 건너뛰기(`result.duplicates`).
-3. 0시 마감 재확인: 0시 이후 노출 공고 `postings.checked_at`이 0시대로 바뀌는지, `closed_at`·지난 마감일로 빠진 수, 걸린 시간. 자소설닷컴은 2026-11-25 출처에서 제거(사이트 차단).
-4. 사람인 상세 해석 실패가 다시 생기면(`sourceFailureIds`) 그 공고 화면 형식 확인(11-19~21 실패 0).
-5. 판정(기본·도전) 일치율: 정답은 Codex·Claude 일치 결과(사용자 결정 2026-11-28, `eval:extract`에 반영). 판정 일치율도 같은 기준으로 잰다.
+1. 판정(기본·도전) 일치율(P1-19): 정답은 Codex·Claude 일치 결과(사용자 결정 2026-11-28). 같은 공고에 Codex·Claude·로컬 조건으로 각각 판정해 일치율을 잰다.
+2. 학습 모델 첫 배포 결과: 예약 학습(`com.nextstep.distill`)이 홈서버 `nextstep-posting`을 바꾸면 그 뒤 갱신의 로컬 처리 시간·`ai_samples` 로컬 결과의 Codex 일치율 비교.
+3. 갱신 시간: 11-28·29 갱신이 89·97분 걸렸다(11-30은 20분). 길어지는 갱신이 다시 생기면 원격 대기·로컬 상한 중 어디서 걸리는지 `jobs.result`와 Ollama 기록으로 확인.
+4. 사람인 상세 해석 실패가 다시 생기면(`sourceFailureIds`) 그 공고 화면 형식 확인(11-28~30 실패 0).
 
 ### C. 나중에 (필요해지면)
 
