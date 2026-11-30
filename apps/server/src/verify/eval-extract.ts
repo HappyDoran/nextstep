@@ -1,5 +1,7 @@
 // 공고 조건 추출의 직무 분류 정확도를 실제 공고 평가 세트로 경로별 비교한다(P1-19 ②).
-// 평가 세트(공고 본문)와 참고 라벨은 커밋하지 않는 apps/server/.data/eval/에만 둔다(postings.json, labels.json).
+// 평가 세트(공고 본문)와 결과는 커밋하지 않는 apps/server/.data/eval/에만 둔다(postings.json, result-<경로>.json).
+// 정답은 사람 검토 없이 Codex와 Claude가 직무를 같게 본 공고의 그 직무다(학습 파이프라인과 같은 기준, 사용자 결정 2026-11-28).
+// 둘이 다르거나 한쪽 결과가 없는 공고는 평가에서 뺀다. 그래서 codex·claude 결과를 먼저 저장한 뒤 정확도를 읽는다.
 // local: 이 기기 Ollama(서버와 같은 모델). codex·claude: 이 기기 사용자의 Codex·Claude 계정으로 실행기와 같은 지시문·스키마·10건 묶음을 쓴다
 // (개발자 기기 평가 전용. 서버는 외부 AI를 부르지 않는다). 결과 전체를 result-<경로>.json에 남겨 학습 파이프라인 시험(distill --from-eval)에도 쓴다.
 // 실행: EVAL_PROVIDER=local|codex|claude pnpm --filter @nextstep/server eval:extract
@@ -17,7 +19,7 @@ type Posting = { id: string; title: string; company: string; body: string };
 type Label = { id: string; must: string[]; allow: string[] };
 const dir = new URL('../../.data/eval/', import.meta.url);
 const postings = JSON.parse(readFileSync(new URL('postings.json', dir), 'utf8')) as Posting[];
-const { labels } = JSON.parse(readFileSync(new URL('labels.json', dir), 'utf8')) as { labels: Label[] };
+const saved = (name: string) => { try { return JSON.parse(readFileSync(new URL(`result-${name}.json`, dir), 'utf8')) as Record<string, Requirements | null>; } catch { return {}; } };
 const provider = process.env.EVAL_PROVIDER === 'codex' || process.env.EVAL_PROVIDER === 'claude' ? process.env.EVAL_PROVIDER : 'local';
 
 async function runLocal() {
@@ -60,6 +62,13 @@ function runRemote(kind: 'codex' | 'claude') {
 const started = Date.now();
 const results = provider === 'local' ? await runLocal() : runRemote(provider);
 const seconds = Math.round((Date.now() - started) / 1000);
+writeFileSync(new URL(`result-${provider}.json`, dir), JSON.stringify(Object.fromEntries(results), null, 1), { mode: 0o600 });
+const codex = saved('codex'), claude = saved('claude');
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every(x => b.includes(x));
+const labels: Label[] = postings.flatMap(p => {
+  const a = codex[p.id]?.jobFamilies, b = claude[p.id]?.jobFamilies;
+  return a?.length && b && sameSet(a, b) ? [{ id: p.id, must: a, allow: [] }] : [];
+});
 // 맞음: 꼭 있어야 할 직무를 모두 넣고, 허용 범위 밖 직무를 넣지 않음(기타 포함).
 const correct = (label: Label, families: string[] | null) => {
   if (!families?.length) return false;
@@ -77,8 +86,7 @@ for (const label of labels) {
   if (correct(label, fixed)) ruled++;
   else misses.push(`${label.id} ${p.title.slice(0, 30)} → 모델 ${r.jobFamilies.join('·')} / 보정 ${fixed?.join('·')} (정답 ${label.must.join('·') || '-'}${label.allow.length ? ` 허용 ${label.allow.join('·')}` : ''})`);
 }
-console.log(`경로 ${provider} · ${labels.length}건 · ${seconds}초 · 실패 ${failed}`);
+console.log(`경로 ${provider} · 정답 ${labels.length}/${postings.length}건(Codex·Claude 직무 일치) · ${seconds}초 · 실패 ${failed}`);
 console.log(`직무 분류 정확도: 모델 그대로 ${raw}/${labels.length}, 제목 보정 후 ${ruled}/${labels.length}`);
 console.log(`필수 조건 평균 ${(([...results.values()].filter(Boolean) as Requirements[]).reduce((a, r) => a + r.required.length, 0) / Math.max(1, labels.length - failed)).toFixed(1)}개`);
 for (const m of misses) console.log(`  - ${m}`);
-writeFileSync(new URL(`result-${provider}.json`, dir), JSON.stringify(Object.fromEntries(results), null, 1), { mode: 0o600 });
