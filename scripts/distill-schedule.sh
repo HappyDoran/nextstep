@@ -1,39 +1,53 @@
 #!/bin/sh
-# 로컬 공고 모델 학습(pnpm distill)을 이 Mac에서 매주 자동으로 돌리는 launchd 예약(사용자 결정 2026-11-28).
-# 매일 10:00에 깨어 확인하고, 지난 실행에서 6일이 지났을 때만 실제로 돈다. 그 시각에 Mac이 잠자고 있으면 깨어날 때 돌고,
-# 꺼져 있었으면 다음 날 10:00에 돈다. 오래 못 돌았으면 언제든 `pnpm distill`로 직접 실행한다.
+# 로컬 공고 모델 학습을 이 Mac에서 자동으로 돌리는 launchd 예약 두 개.
+# - com.nextstep.distill(사용자 결정 2026-11-28): 매일 10:00에 깨어 확인하고, 지난 실행에서 6일이 지났을 때만 학습(pnpm distill)한다.
+#   그 시각에 Mac이 잠자고 있으면 깨어날 때 돌고, 꺼져 있었으면 다음 날 10:00에 돈다. 언제든 `pnpm distill`로 직접 실행할 수 있다.
+# - com.nextstep.distill-corpus(사용자 결정 2026-12-01): 매일 03:00에 학습용 공고를 모으고 Codex·Claude로 분석한다(pnpm distill:corpus daily).
+#   잠자고 있으면 깨어날 때, 꺼져 있었으면 로그인할 때 돌고, 하루 한 번만 돈다. Mac을 계속 켜 둘 필요는 없다.
 # 사용: sh scripts/distill-schedule.sh install | uninstall | status
 set -eu
-LABEL=com.nextstep.distill
-PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-LOG="$REPO/apps/server/.data/distill/distill.log"
+DIR="$REPO/apps/server/.data/distill"
+AGENTS="$HOME/Library/LaunchAgents"
 
-case "${1:-status}" in
-  install)
-    mkdir -p "$(dirname "$PLIST")" "$(dirname "$LOG")"
-    cat > "$PLIST" <<EOF
+# plist 하나를 쓰고 등록한다: 이름, 시, pnpm 명령, 기록 파일, 로그인할 때도 실행(true|false)
+install_one() {
+  plist="$AGENTS/$1.plist"
+  load=""; [ "$5" = true ] && load="<key>RunAtLoad</key><true/>"
+  cat > "$plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>$LABEL</string>
+  <key>Label</key><string>$1</string>
   <key>ProgramArguments</key>
-  <array><string>/bin/zsh</string><string>-lc</string><string>cd '$REPO' &amp;&amp; pnpm distill --scheduled &gt;&gt; '$LOG' 2&gt;&amp;1</string></array>
-  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>10</integer><key>Minute</key><integer>0</integer></dict>
+  <array><string>/bin/zsh</string><string>-lc</string><string>cd '$REPO' &amp;&amp; $3 &gt;&gt; '$4' 2&gt;&amp;1</string></array>
+  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>$2</integer><key>Minute</key><integer>0</integer></dict>
+  $load
   <key>ProcessType</key><string>Background</string>
 </dict>
 </plist>
 EOF
-    launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-    launchctl bootstrap "gui/$(id -u)" "$PLIST"
-    echo "예약함: 매일 10:00 확인(6일마다 실행), 기록 $LOG" ;;
+  launchctl bootout "gui/$(id -u)/$1" 2>/dev/null || true
+  launchctl bootstrap "gui/$(id -u)" "$plist"
+}
+
+case "${1:-status}" in
+  install)
+    mkdir -p "$AGENTS" "$DIR"
+    install_one com.nextstep.distill 10 'pnpm distill --scheduled' "$DIR/distill.log" false
+    install_one com.nextstep.distill-corpus 3 'pnpm distill:corpus daily' "$DIR/corpus.log" true
+    echo "예약함: 학습 매일 10:00 확인(6일마다), 공고 모으기·분석 매일 03:00. 기록 $DIR/distill.log, corpus.log" ;;
   uninstall)
-    launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-    rm -f "$PLIST"
+    for label in com.nextstep.distill com.nextstep.distill-corpus; do
+      launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+      rm -f "$AGENTS/$label.plist"
+    done
     echo "예약을 지웠습니다." ;;
   status)
-    if launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then echo "예약됨: $PLIST"; else echo "예약 없음"; fi
-    [ -f "$REPO/apps/server/.data/distill/state.json" ] && cat "$REPO/apps/server/.data/distill/state.json" || true ;;
+    for label in com.nextstep.distill com.nextstep.distill-corpus; do
+      if launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1; then echo "예약됨: $label"; else echo "예약 없음: $label"; fi
+    done
+    [ -f "$DIR/state.json" ] && cat "$DIR/state.json" || true ;;
   *) echo "사용: sh scripts/distill-schedule.sh install | uninstall | status"; exit 1 ;;
 esac

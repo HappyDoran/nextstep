@@ -20,7 +20,8 @@
     "verify:mail-sync": "tsx --env-file-if-exists=.env.local src/verify/mail-sync.ts",
     "verify:recommend-flow": "tsx --env-file-if-exists=.env.local src/verify/recommend-flow.ts",
     "eval:extract": "tsx --env-file-if-exists=.env.local src/verify/eval-extract.ts",
-    "distill": "tsx src/distill/distill.ts"
+    "distill": "tsx src/distill/distill.ts",
+    "distill:corpus": "tsx src/distill/corpus.ts"
   },
   "dependencies": {
     "@nextstep/contracts": "workspace:*",

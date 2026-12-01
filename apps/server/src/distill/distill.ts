@@ -14,6 +14,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { REQUIREMENTS_INSTRUCTIONS, REQUIREMENTS_PROMPT_VERSION, extractRequirements, requirementsInput, requirementsSchema, type Requirements } from '../prompts/requirements.js';
 import { hintsFrom } from '../ai/remote.js';
+import { readCorpus } from './corpus.js';
 
 const SERVER = 'doran-server';
 const REMOTE_DB = '/srv/nextstep/data/nextstep.sqlite';
@@ -98,6 +99,12 @@ function exportSamples(): Sample[] {
   return [...byKey.values()];
 }
 
+/** 1-2. 이 Mac이 따로 모아 Codex·Claude로 분석한 공개 공고(corpus.ts). 홈서버 표본과 같은 공고(같은 키)는 홈서버 쪽을 쓴다. */
+function corpusSamples(): Sample[] {
+  const { postings, codex, claude } = readCorpus();
+  return Object.entries(postings).map(([key, p]) => ({ key, posting: { title: p.title, company: p.company, body: p.body }, codex: codex[key] ?? null, claude: claude[key] ?? null, local: null, localModel: null }));
+}
+
 /** 시험용: 평가 세트 공고와 eval:extract 결과(result-codex·claude·local.json)를 표본으로 쓴다. */
 function evalSamples(): Sample[] {
   const dir = new URL('../../.data/eval/', import.meta.url);
@@ -157,7 +164,10 @@ async function main() {
   mkdirSync(`${DIR}runs`, { recursive: true });
 
   log('표본 내려받기');
-  const samples = args.has('--from-eval') ? evalSamples() : exportSamples();
+  const server = trial ? evalSamples() : exportSamples();
+  const extra = trial ? [] : corpusSamples().filter(c => !server.some(s => s.key === c.key));
+  const samples = [...server, ...extra];
+  if (extra.length) log(`이 Mac 수집 공고 ${extra.length}건 더함`);
   const both = samples.filter(s => s.codex && s.claude);
   const agreed = both.filter(s => sameSet(s.codex!.jobFamilies, s.claude!.jobFamilies));
   const withLocal = samples.filter(s => s.codex && s.local);
