@@ -197,8 +197,10 @@ async function main() {
 
   log('학습(mlx-lm LoRA)');
   rmSync(`${WORK}adapters`, { recursive: true, force: true });
-  const iters = Math.min(1200, Math.ceil(train.length * 3 / 2)); // 약 3바퀴(묶음 2)
-  sh(PY, ['-m', 'mlx_lm', 'lora', '--model', BASE_HF, '--train', '--data', `${WORK}data`, '--adapter-path', `${WORK}adapters`, '--iters', String(iters), '--batch-size', '2',
+  // 약 3바퀴. 한 번에 1건씩 넣고 기울기를 2번 모아 반영한다(묶음 2와 같은 효과). 묶음 2는 긴 공고(약 5천 토큰) 둘이 겹치면
+  // 18GB Mac에서 GPU 메모리가 모자랐다(2026-12-01, 학습 107건 중 11회째 Metal OutOfMemory).
+  const iters = Math.min(2400, train.length * 3);
+  sh(PY, ['-m', 'mlx_lm', 'lora', '--model', BASE_HF, '--train', '--data', `${WORK}data`, '--adapter-path', `${WORK}adapters`, '--iters', String(iters), '--batch-size', '1', '--grad-accumulation-steps', '2',
     '--learning-rate', '1e-4', '--num-layers', '16', '--max-seq-length', '6144', '--mask-prompt', '--grad-checkpoint', '--steps-per-eval', '200', '--seed', '0'], { show: true });
   log('합치기·변환(GGUF Q4_K_M)');
   rmSync(`${WORK}fused`, { recursive: true, force: true });
