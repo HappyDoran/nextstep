@@ -144,6 +144,14 @@ async function waitServer() {
 async function main() {
   if (args.has('--scheduled') && state.lastRunAt && now.getTime() - Date.parse(state.lastRunAt) < 6 * 86_400_000) return log('이번 주에 이미 실행해 건너뜀');
   for (const need of [PY, `${DIR}llama.cpp/convert_hf_to_gguf.py`]) if (!existsSync(need)) throw new Error(`준비되지 않음: ${need} (docs/DEVELOPMENT.md 로컬 모델 학습)`);
+  // 한 번에 하나만 돈다. 같은 work/를 쓰므로 직접·예약 실행이 겹치면 서로 학습 결과를 지운다(2026-12-01 실제로 겹침).
+  // 잠금 파일에 PID를 적고, 그 프로세스가 이미 없으면(강제 종료 등) 남은 잠금으로 보고 가져온다.
+  const lockPath = `${DIR}distill.lock`;
+  try { writeFileSync(lockPath, String(process.pid), { flag: 'wx' }); } catch {
+    const holder = Number(readFileSync(lockPath, 'utf8'));
+    try { process.kill(holder, 0); return log(`다른 학습이 돌고 있어 건너뜀(PID ${holder})`); } catch { writeFileSync(lockPath, String(process.pid)); }
+  }
+  process.on('exit', () => rmSync(lockPath, { force: true }));
   if (!trial) await waitServer();
   mkdirSync(WORK, { recursive: true });
   mkdirSync(`${DIR}runs`, { recursive: true });
