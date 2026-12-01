@@ -6,7 +6,7 @@
 //   pnpm distill:corpus collect [--per 20]          직무·출처마다 새 공고 최대 N건 수집(요청 간격은 수집기 기본 2.5초)
 //   pnpm distill:corpus label codex|claude [--calls 5]   아직 그 경로로 분석하지 않은 공고를 10건씩 N번 분석
 //   pnpm distill:corpus status                      공고 수·경로별 분석 수
-//   pnpm distill:corpus daily                       하루 몫(launchd 매일 22:00, 놓치면 깨어날 때·로그인할 때). 하루 한 번만 돈다
+//   pnpm distill:corpus daily                       하루 몫(launchd 매일 02:00, 놓치면 깨어날 때·로그인할 때). 하루 한 번만 돈다
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -106,8 +106,8 @@ function label(kind: 'codex' | 'claude', calls: number) {
 // 주 약 1,000건 = 하루 140건(경로마다 14번 호출). 분석이 밀려 있으면(한도 초과 등) 새로 모으지 않고 밀린 것부터 분석한다.
 const DAILY_CALLS = 14;
 async function daily() {
-  // 예약 시각 22:00을 하루의 시작으로 본다(이 Mac 시각). 깨어날 때·로그인할 때 다시 불려도 그 하루에 한 번만 돈다.
-  const day = new Date(Date.now() - 22 * 3_600_000).toLocaleDateString('sv-SE');
+  // 예약 시각 02:00을 하루의 시작으로 본다(이 Mac 시각). 깨어날 때·로그인할 때 다시 불려도 그 하루에 한 번만 돈다.
+  const day = new Date(Date.now() - 2 * 3_600_000).toLocaleDateString('sv-SE');
   const state = read<string>('daily.json');
   if (state.day === day) return log(`오늘(${day}) 이미 실행해 건너뜀`);
   write('daily.json', { day });
