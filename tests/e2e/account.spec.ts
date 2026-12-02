@@ -43,6 +43,8 @@ test('미등록 구글 계정은 코드 입력 화면에서 이어지고, 받은
   await trigger.click();
   // 계정 메뉴는 버튼 오른쪽에 붙어 위로 펼쳐지고 화면 안에 있다(CSS anchor positioning).
   const menu = page.getByRole('menu', { name: '계정' });
+  // 열림 애니메이션(scale)이 끝난 뒤에 잰다. 도중에 재면 크기·위치가 소수로 어긋난다.
+  await menu.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)));
   const [at, box, viewport] = [await trigger.boundingBox(), await menu.boundingBox(), page.viewportSize()];
   expect(box && at && viewport && box.x >= at.x + at.width && box.y >= 0 && box.y + box.height <= viewport.height + 1 && Math.abs(box.y + box.height - (at.y + at.height)) < 2).toBe(true);
   await menu.getByRole('menuitem', { name: '로그아웃' }).click();
