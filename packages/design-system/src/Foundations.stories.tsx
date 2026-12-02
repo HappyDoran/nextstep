@@ -33,8 +33,8 @@ const colorTokens = [
   'info-foreground', 'success-border', 'warning-border', 'destructive-border', 'info-border',
 ];
 function ColorPalette({ theme }: { theme: 'light' | 'dark' }) {
-  return <div className="foundation-theme min-h-screen" data-ns-theme={theme}><article className="foundation"><h1>{theme === 'light' ? 'Light' : 'Dark'} 색상 역할</h1><p>브랜드 색상은 인디고입니다. 피드백·브랜드·개인 상태의 의미를 구분합니다.</p>
-    <div className="foundation-palette">{colorTokens.map(name => <div className="foundation-swatch" key={name}><div data-color-swatch={name} style={{ background: `var(--ns-color-${name})` }} /><strong>{name}</strong><code>--ns-color-{name}</code><TokenValue tokens={[`--ns-color-${name}`]} /></div>)}</div>
+  return <div className="foundation-theme min-h-screen" data-ds-theme={theme}><article className="foundation"><h1>{theme === 'light' ? 'Light' : 'Dark'} 색상 역할</h1><p>브랜드 색상은 인디고입니다. 피드백·브랜드·개인 상태의 의미를 구분합니다.</p>
+    <div className="foundation-palette">{colorTokens.map(name => <div className="foundation-swatch" key={name}><div data-color-swatch={name} style={{ background: `var(--ds-color-${name})` }} /><strong>{name}</strong><code>--ds-color-{name}</code><TokenValue tokens={[`--ds-color-${name}`]} /></div>)}</div>
   </article></div>;
 }
 export const Colors: Story = { name: 'Light 색상', render: () => <ColorPalette theme="light" /> };
@@ -52,18 +52,18 @@ const typography = [['display', '다음 기회를 준비하는 공간'], ['title
 export const Typography: Story = {
   name: '타이포그래피',
   render: () => <article className="foundation"><h1>타이포그래피</h1><p>Pretendard Variable을 로컬에서 제공합니다. 본문은 16px이며 현재 크기·두께는 검토 중인 초안입니다.</p>
-    {typography.map(([name, sample]) => <div className="foundation-sample" key={name}><code>--ns-type-{name}-*</code><div className={typeClasses[name!]} data-type-preview>{sample}</div><TokenValue tokens={[`--ns-type-${name}-size`, `--ns-type-${name}-line-height`, `--ns-type-${name}-weight`, `--ns-type-${name}-tracking`]} /></div>)}
+    {typography.map(([name, sample]) => <div className="foundation-sample" key={name}><code>--ds-type-{name}-*</code><div className={typeClasses[name!]} data-type-preview>{sample}</div><TokenValue tokens={[`--ds-type-${name}-size`, `--ds-type-${name}-line-height`, `--ds-type-${name}-weight`, `--ds-type-${name}-tracking`]} /></div>)}
   </article>,
 };
 export const Spacing: Story = {
   name: '간격',
   render: () => <article className="foundation"><h1>간격</h1><p>기본 4px 스케일에 2·6·10px 미세 간격을 둡니다. rem 단위이므로 브라우저 기본 글자 크기에 따라 함께 변합니다.</p>
-    {['0-5', '1', '1-5', '2', '2-5', '3', '4', '5', '6', '8', '10', '12', '16', '24'].map(step => <div className="foundation-row" key={step}><code>--ns-space-{step}</code><span style={{ display: 'block', width: `var(--ns-space-${step})`, height: 'var(--ns-space-4)', background: 'var(--ns-color-primary)' }} /><TokenValue tokens={[`--ns-space-${step}`]} /></div>)}
+    {['0-5', '1', '1-5', '2', '2-5', '3', '4', '5', '6', '8', '10', '12', '16', '24'].map(step => <div className="foundation-row" key={step}><code>--ds-space-{step}</code><span style={{ display: 'block', width: `var(--ds-space-${step})`, height: 'var(--ds-space-4)', background: 'var(--ds-color-primary)' }} /><TokenValue tokens={[`--ds-space-${step}`]} /></div>)}
   </article>,
 };
 export const ShapeAndFocus: Story = {
   name: '모서리·포커스',
-  render: () => <article className="foundation"><h1>모서리·포커스</h1><div className="foundation-row">{['xs', 'sm', 'md', 'lg', 'xl', '2xl', 'full'].map(size => <div className="foundation-sample" data-radius={size} key={size} style={{ borderRadius: `var(--ns-radius-${size})` }}><code>radius-{size}</code><br /><TokenValue tokens={[`--ns-radius-${size}`]} /></div>)}</div><p>Tab 키로 아래 링크의 포커스를 확인하세요.</p><a className="text-primary focus-visible:outline focus-visible:outline-focus focus-visible:outline-ring focus-visible:outline-offset-focus" style={{ color: 'var(--ns-color-primary)' }} href="#foundation-focus" id="foundation-focus">키보드 포커스 예시</a></article>,
+  render: () => <article className="foundation"><h1>모서리·포커스</h1><div className="foundation-row">{['xs', 'sm', 'md', 'lg', 'xl', '2xl', 'full'].map(size => <div className="foundation-sample" data-radius={size} key={size} style={{ borderRadius: `var(--ds-radius-${size})` }}><code>radius-{size}</code><br /><TokenValue tokens={[`--ds-radius-${size}`]} /></div>)}</div><p>Tab 키로 아래 링크의 포커스를 확인하세요.</p><a className="text-primary focus-visible:outline focus-visible:outline-focus focus-visible:outline-ring focus-visible:outline-offset-focus" style={{ color: 'var(--ds-color-primary)' }} href="#foundation-focus" id="foundation-focus">키보드 포커스 예시</a></article>,
 };
 const icons = [Search, Filter, ArrowUpRight, RefreshCw, CircleCheck, CircleAlert, Info, X];
 export const Icons: Story = {
@@ -77,20 +77,15 @@ export const Icons: Story = {
 
 export const ElevationAndMotion: Story = {
   name: '그림자·모션',
-  render: () => <article className="foundation"><h1>그림자·모션</h1><div className="foundation-row">{['sm', 'md', 'lg'].map(size => <div key={size} className="foundation-sample" style={{ boxShadow: `var(--ns-shadow-${size})`, borderRadius: 'var(--ns-radius-surface)' }}>shadow-{size}<br /><TokenValue tokens={[`--ns-shadow-${size}`]} /></div>)}</div><p>상태 변화 120ms, 일반 전환 200ms, 큰 전환 320ms. 진입·피드백은 ease-out, 위치 전환은 ease-in-out을 사용합니다.</p><p>동작 감소 설정에서는 회전과 버튼 전환을 멈춥니다. 제스처용 spring은 제스처 구현 시 정의합니다.</p><p className="flex items-center gap-2"><LoaderCircle className="size-icon-md shrink-0 animate-spin stroke-icon motion-reduce:animate-none" aria-hidden="true" focusable="false" />처리중</p></article>,
+  render: () => <article className="foundation"><h1>그림자·모션</h1><div className="foundation-row">{['sm', 'md', 'lg'].map(size => <div key={size} className="foundation-sample" style={{ boxShadow: `var(--ds-shadow-${size})`, borderRadius: 'var(--ds-radius-surface)' }}>shadow-{size}<br /><TokenValue tokens={[`--ds-shadow-${size}`]} /></div>)}</div><p>상태 변화 120ms, 일반 전환 200ms, 큰 전환 320ms. 진입·피드백은 ease-out, 위치 전환은 ease-in-out을 사용합니다.</p><p>동작 감소 설정에서는 회전과 버튼 전환을 멈춥니다. 제스처용 spring은 제스처 구현 시 정의합니다.</p><p className="flex items-center gap-2"><LoaderCircle className="size-icon-md shrink-0 animate-spin stroke-icon motion-reduce:animate-none" aria-hidden="true" focusable="false" />처리중</p></article>,
 };
 export const Themes: Story = {
   name: 'Light·Dark',
-  render: () => <article className="foundation"><h1>Light·Dark</h1><p>토큰 수준의 테마 초안입니다. 앱의 테마 설정 기능은 아직 없습니다.</p><div className="foundation-grid">{['light', 'dark'].map(theme => <section key={theme} data-ns-theme={theme} className="foundation-sample" style={{ background: 'var(--ns-color-background)', color: 'var(--ns-color-foreground)' }}><h2>{theme}</h2><p>공고와 최소 근거를 확인하는 공간입니다.</p><Button>다음 단계</Button><p style={{ color: 'var(--ns-color-warning)' }}>확인이 필요한 정보가 있습니다.</p></section>)}</div></article>,
+  render: () => <article className="foundation"><h1>Light·Dark</h1><p>토큰 수준의 테마 초안입니다. 앱의 테마 설정 기능은 아직 없습니다.</p><div className="foundation-grid">{['light', 'dark'].map(theme => <section key={theme} data-ds-theme={theme} className="foundation-sample" style={{ background: 'var(--ds-color-background)', color: 'var(--ds-color-foreground)' }}><h2>{theme}</h2><p>공고와 최소 근거를 확인하는 공간입니다.</p><Button>다음 단계</Button><p style={{ color: 'var(--ds-color-warning)' }}>확인이 필요한 정보가 있습니다.</p></section>)}</div></article>,
 };
-export const BrandCandidates: Story = {
-  name: '브랜드 색상 비교',
-  render: () => <article className="foundation"><h1>브랜드 색상</h1><p>선택한 인디고를 기본 브랜드에 적용했습니다. 이전 후보는 비교용으로 유지합니다.</p><div className="foundation-grid">{[['indigo', '인디고 · 선택', 'NextStep의 기본 브랜드 색상'], ['teal', '페트롤 틸', '이전 후보 · 차분한 강조'], ['slate-blue', '슬레이트 블루', '절제되고 업무 도구에 가까운 표현']].map(([brand, title, description]) => <section key={brand} data-ns-brand={brand} className="foundation-sample"><h2 style={{ color: 'var(--ns-color-primary)' }}>{title}</h2><TokenValue tokens={['--ns-color-primary']} /><p>{description}</p><Button>다음 단계</Button></section>)}</div></article>,
-};
-
 export const EasingAndDuration: Story = {
   name: '이징·시간',
-  render: () => <article className="foundation"><h1>이징·시간</h1><p>일반 전환은 CSS 토큰을 사용합니다.</p><div className="foundation-grid">{['out', 'in-out', 'hover', 'drawer'].map(name => <div className="foundation-sample" key={name}><strong>ease-{name}</strong><br /><code>--ns-ease-{name}</code><br /><TokenValue tokens={[`--ns-ease-${name}`]} /></div>)}</div><div className="foundation-row">{['fast', 'base', 'slow'].map(name => <div key={name} className="foundation-sample"><code>--ns-duration-{name}</code><br /><span style={{ transitionDuration: `var(--ns-duration-${name})` }}><TokenValue tokens={[`--ns-duration-${name}`]} /></span></div>)}</div></article>,
+  render: () => <article className="foundation"><h1>이징·시간</h1><p>일반 전환은 CSS 토큰을 사용합니다.</p><div className="foundation-grid">{['out', 'in-out', 'hover', 'drawer'].map(name => <div className="foundation-sample" key={name}><strong>ease-{name}</strong><br /><code>--ds-ease-{name}</code><br /><TokenValue tokens={[`--ds-ease-${name}`]} /></div>)}</div><div className="foundation-row">{['fast', 'base', 'slow'].map(name => <div key={name} className="foundation-sample"><code>--ds-duration-{name}</code><br /><span style={{ transitionDuration: `var(--ds-duration-${name})` }}><TokenValue tokens={[`--ds-duration-${name}`]} /></span></div>)}</div></article>,
 };
 export const MotionRules: Story = {
   name: '모션 규칙',

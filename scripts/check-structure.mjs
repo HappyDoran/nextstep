@@ -106,6 +106,8 @@ export function checkRepository(root) {
     const manifest = JSON.parse(readFileSync(join(root, owner, 'package.json'), 'utf8'));
     errors.push(...dependencyErrors(owner, { ...manifest.dependencies, ...manifest.devDependencies, ...manifest.peerDependencies }));
     for (const path of walk(join(root, owner, 'src'))) {
+      // 공통 코어 검사기(src/core/check.mjs)는 번들에 들어가지 않고 테스트만 실행하는 Node 도구라 런타임 경계에서 뺀다.
+      if (path.endsWith('/src/core/check.mjs')) continue;
       if (/\.[cm]?[jt]sx?$/.test(path)) errors.push(...importErrors(owner, relative(root, path), readFileSync(path, 'utf8')));
     }
   }

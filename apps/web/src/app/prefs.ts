@@ -78,7 +78,7 @@ export function formatWhen(iso: string, format: Prefs['timeFormat'], now = Date.
 // 첫 그리기 전에 글자 크기를 적용하고, 앱을 처음 열 때(창 세션마다 한 번) 고른 시작 화면으로 옮긴다.
 // 테마는 운영체제 설정을 따른다(2026-11-19 결정). 첫 그리기 전에 정하고, 설정이 바뀌면 바로 따라간다.
 // macOS 데스크톱 앱(Electron)은 제목 막대를 숨기고 창 단추를 화면 위에 띄우므로 그 자리를 비운다(globals.css).
-const THEME = "(()=>{const d=document.documentElement,m=matchMedia('(prefers-color-scheme: dark)');const s=()=>{d.dataset.nsTheme=m.matches?'dark':'light'};s();m.addEventListener('change',s);if(/Electron/.test(navigator.userAgent)&&/Mac/.test(navigator.platform))d.dataset.nsDesktop='mac'})()";
+const THEME = "(()=>{const d=document.documentElement,m=matchMedia('(prefers-color-scheme: dark)');const s=()=>{d.dataset.dsTheme=m.matches?'dark':'light'};s();m.addEventListener('change',s);if(/Electron/.test(navigator.userAgent)&&/Mac/.test(navigator.platform))d.dataset.nsDesktop='mac'})()";
 // 창 세션의 첫 문서는 경로와 상관없이 표시하고, 그 첫 문서가 '/'이고 앱 밖에서 들어왔을 때만 옮긴다
 // (나중에 '/'를 새로 고치거나 앱 안 링크를 새 탭으로 열 때는 옮기지 않음).
 const PREFS_SCRIPT = `try{var d=document.documentElement;if(localStorage.getItem(${JSON.stringify('nextstep:signed-in')}))d.setAttribute('data-ns-signed-in','');var p=JSON.parse(localStorage.getItem(${JSON.stringify(PREFS_KEY)})||'{}')||{},f=${JSON.stringify(FONT_SCALES)}[p.fontScale];if(f)d.style.fontSize=f;if(!sessionStorage.getItem('nextstep:started')){sessionStorage.setItem('nextstep:started','1');var inner=document.referrer&&new URL(document.referrer).origin===location.origin;var t=inner||location.pathname!=='/'||location.search||location.hash?null:p.startScreen==='recommendations'?'/recommendations':p.startScreen==='last'?localStorage.getItem(${JSON.stringify(LAST_PATH_KEY)}):null;if(t&&t!=='/'&&t.charAt(0)==='/')location.replace(t)}}catch(e){}`;

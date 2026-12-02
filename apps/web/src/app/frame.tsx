@@ -25,7 +25,7 @@ export function progressText(result: Record<string, unknown> | null) {
 /** 로그인 전 화면: 왼쪽 인디고 소개 면, 오른쪽 양식. 좁은 창에서는 소개 면을 위로 접는다. */
 export function AuthLayout({ children }: { children: ReactNode }) {
   return <div className="grid min-h-dvh bg-background text-foreground md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-    <aside className="flex flex-col justify-between gap-10 bg-primary px-10 py-10 text-primary-foreground md:px-16 md:py-16 [[data-ns-theme=dark]_&]:bg-secondary [[data-ns-theme=dark]_&]:text-secondary-foreground">
+    <aside className="flex flex-col justify-between gap-10 bg-primary px-10 py-10 text-primary-foreground md:px-16 md:py-16 [[data-ds-theme=dark]_&]:bg-secondary [[data-ds-theme=dark]_&]:text-secondary-foreground">
       <Logo inverse />
       <div className="hidden md:block">
         <p className="text-display">마감 전에,<br />맞는 공고부터.</p>
@@ -145,7 +145,7 @@ function AccountMenu({ me }: { me: Me }) {
   const hide = () => document.getElementById('account-menu')?.hidePopover();
   return <>
     <button type="button" popoverTarget="account-menu" aria-haspopup="menu" aria-label={`계정 메뉴 (${me.email})`} className="grid size-9 cursor-pointer place-items-center rounded-full bg-secondary text-body-sm font-bold uppercase text-secondary-foreground focus-visible:outline focus-visible:outline-focus focus-visible:outline-ring focus-visible:outline-offset-focus">{me.email[0]}</button>
-    <Menu id="account-menu" label="계정" className="fixed inset-auto bottom-12 left-[calc(var(--ns-rail-width)+0.5rem)] origin-bottom-left">
+    <Menu id="account-menu" label="계정" className="fixed inset-auto bottom-12 left-[calc(var(--ds-rail-width)+0.5rem)] origin-bottom-left">
       <p className="truncate px-3 pb-2 pt-1.5 text-caption text-muted-foreground">{me.email}</p>
       <a role="menuitem" href="#settings" onClick={hide} className={menuItemClass()}><Settings className="size-icon-base shrink-0 stroke-icon" aria-hidden="true" focusable="false" />설정</a>
       <MenuSeparator />

@@ -1,10 +1,10 @@
 import type { ComponentType, PropsWithChildren, ReactNode } from 'react';
 
-import { focus } from './controls.js';
+import { focus } from './core/index.js';
 
 /** 앱 틀: 왼쪽 아이콘 메뉴 · 화면(머리+본문) · 하단 상태바. */
 export function AppShell({ rail, status, children }: PropsWithChildren<{ rail: ReactNode; status: ReactNode }>) {
-  return <div className="grid h-dvh grid-cols-[var(--ns-rail-width)_1fr] grid-rows-[1fr_var(--ns-statusbar-height)] bg-background text-foreground">
+  return <div className="grid h-dvh grid-cols-[var(--ds-rail-width)_1fr] grid-rows-[1fr_var(--ds-statusbar-height)] bg-background text-foreground">
     {rail}
     <main className="flex min-h-0 min-w-0 flex-col">{children}</main>
     {status}

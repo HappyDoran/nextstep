@@ -8,8 +8,6 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./tokens.css": "./src/tokens.css",
-    "./primitives.css": "./src/primitives.css",
     "./styles.css": "./src/styles.css",
     "./tailwind-preset": {
       "types": "./dist/tailwind-preset.d.ts",

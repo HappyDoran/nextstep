@@ -1,16 +1,19 @@
 # 디자인 기초
 
-NextStep의 브랜드 색상은 인디고이며 기본색은 #4F46E5로 선택했다. Light/Dark의 액션·포커스·보조 면에 같은 계열을 사용하고 성공·경고 등 상태색은 별도 의미를 유지한다. Storybook에서 선택한 인디고와 이전 후보를 비교할 수 있다. 제품 화면은 2026-11-19 화면 개편(P1-16)으로 이 토큰·공통 컴포넌트를 쓴다. 실제 계정·공고·메일 데이터는 사용하지 않는다.
+NextStep의 브랜드 색상은 인디고이며 기본색은 #4F46E5로 선택했다. Light/Dark의 액션·포커스·보조 면에 같은 계열을 사용하고 성공·경고 등 상태색은 별도 의미를 유지한다. 제품 화면은 2026-11-19 화면 개편(P1-16)으로 이 토큰·공통 컴포넌트를 쓴다. 실제 계정·공고·메일 데이터는 사용하지 않는다.
 
 ## 값과 사용처
 
-- `src/primitives.css`: 원시 팔레트, 간격, 폰트 크기·두께, radius, shadow, duration·easing의 소유자.
-- `src/tokens.css`: 배경·글자·액션·피드백·포커스, 타입 역할, 크기의 의미 토큰. Light가 기본이며 `data-ns-theme="dark"` 범위에서 테마 값을 바꾼다. 웹은 첫 그리기 전에 운영체제 설정(prefers-color-scheme)을 읽어 `<html data-ns-theme>`를 정하고 설정이 바뀌면 따라간다(2026-11-19). 앱 안 테마 전환은 없다. Dark에서만 다른 색이 필요하면 `[[data-ns-theme=dark]_&]:` 변형을 쓴다.
-- `src/styles.css`: 로컬 Pretendard Variable과 토큰을 불러오는 전역 진입점. 컴포넌트·타입·아이콘 CSS 클래스는 정의하지 않는다.
-- `src/tailwind-preset.ts`: CSS 값을 복제하지 않고 색상·타입·간격·크기·stroke·포커스·그림자·모션의 Tailwind 이름에 연결한다.
-- `src/Foundations.stories.tsx`: 기초 항목과 브랜드 후보의 시각 비교. 후보별 override는 Storybook에만 둔다.
+디자인 기초는 공통 디자인 시스템(`~/Personal/common-design-system`)의 **코어**를 받아 쓰고, NextStep 전용 값·부품만 이 패키지가 소유한다(2026-12-02, 코어 1.0.0).
 
-웹에서 `@nextstep/design-system/styles.css`를 한 번 불러온다. Tailwind에는 `@nextstep/design-system/tailwind-preset`을 연결한다. 순수 변수만 필요하면 `@nextstep/design-system/tokens.css`를 사용한다. 제품 색상은 원시 팔레트가 아니라 의미 토큰으로 소비한다. 서버 상태·API·도메인 판정은 이 패키지에 넣지 않는다.
+- `src/core/`: 공통 코어 복사본(원시·의미 토큰, 터치 밀도, Tailwind preset, 공통 컴포넌트, 검사기 `check.mjs`, 버전·해시 `manifest.json`). **이 폴더는 고치지 않는다.** 공통 저장소에서 고치고 `node ds.mjs sync nextstep`으로 받는다. 직접 고치면 토큰 테스트가 실패한다. 버전별 변경과 반영 시 할 일은 공통 저장소 CHANGELOG.md가 소유한다.
+- `src/tokens.css`: NextStep 값. 브랜드(인디고) `--ds-palette-brand-*` 단계, 앱 틀 치수(`rail-width`·`header-height`·`statusbar-height`), 추천 분류 색 별칭. 공통 토큰은 brand 단계 외에는 덮어쓰지 않고, 새 역할은 새 이름으로 더한다.
+- 테마: Light가 기본이며 `data-ds-theme="dark"` 범위에서 값을 바꾼다. 웹은 첫 그리기 전에 운영체제 설정(prefers-color-scheme)을 읽어 `<html data-ds-theme>`를 정하고 설정이 바뀌면 따라간다(2026-11-19). 앱 안 테마 전환은 없다. Dark에서만 다른 색이 필요하면 `[[data-ds-theme=dark]_&]:` 변형을 쓴다.
+- `src/styles.css`: 로컬 Pretendard Variable → 코어 토큰 → NextStep 토큰을 불러오는 전역 진입점. 컴포넌트·타입·아이콘 CSS 클래스는 정의하지 않는다.
+- `src/tailwind-preset.ts`: 코어 preset(`presets: [core]`) 위에 분류 색·앱 틀 간격만 더한다.
+- `src/Foundations.stories.tsx`: 기초 항목의 시각 확인.
+
+웹에서 `@nextstep/design-system/styles.css`를 한 번 불러온다. Tailwind에는 `@nextstep/design-system/tailwind-preset`을 연결한다. 제품 색상은 원시 팔레트가 아니라 의미 토큰으로 소비한다. 서버 상태·API·도메인 판정은 이 패키지에 넣지 않는다.
 
 본문을 읽기 위한 타이포와 제목·보조·mono 역할을 분리한다. micro 크기는 장식적인 보조 레이블용이며 공고·근거·필수 안내 본문에 쓰지 않는다. 시스템 글꼴을 fallback으로 유지하며 웹 폰트는 외부 CDN에 요청하지 않는다.
 
@@ -22,17 +25,17 @@ Lucide React에서 필요한 아이콘을 정적으로 직접 import한다. 전�
 
 ## 확인
 
-실행·검증 명령은 [개발 가이드](../../docs/DEVELOPMENT.md)가 소유한다. 토큰 테스트는 참조 누락·순환과 Light/Dark의 주요 색상 대비를 확인한다. 자동 계산이 전체 UI의 WCAG 준수나 브라우저 시각 검토를 대신하지 않는다. 색상·타이포·간격·radius·그림자·모션·아이콘은 Storybook에서 실제 렌더링해 확인한다.
+실행·검증 명령은 [개발 가이드](../../docs/DEVELOPMENT.md)가 소유한다. 토큰 테스트는 코어 검사기(`src/core/check.mjs`)로 코어 무변경(해시), 공통 토큰 덮어쓰기, 모든 `var(--ds-*)` 참조의 누락·순환, Light/Dark 대비(본문·피드백 4.5:1, 포커스·입력 경계 3:1)와 분류 글자 대비를 확인한다. 자동 계산이 전체 UI의 WCAG 준수나 브라우저 시각 검토를 대신하지 않는다. 색상·타이포·간격·radius·그림자·모션·아이콘은 Storybook에서 실제 렌더링해 확인한다.
 
 ## 현재 적용 기준
 
-Light/Dark 모두 background·foreground, card·popover, primary·secondary·muted·accent, destructive, border·border-strong·input·ring, success·warning·info·highlight 역할을 제공한다. 공통 디자인 시스템(common-design-system) 기준에 맞춰 2026-12-02에 foreground-subtle(placeholder·3:1)·surface-sunken·surface-hover·surface-pressed(면 위 마우스 올림·누름)·overlay(가림막, `opacity-scrim`과 함께)·link·destructive-hover·info-foreground와 상태별 `*-border`(success·warning·destructive·info)를 더했다. 비활성은 색 토큰 없이 `opacity-disabled` 하나로 표시한다. Dark에서는 그림자 농도를 40~56%로 올린다. CSS 변수 이름은 `--ns-color-<역할>`이다. 회색은 따뜻한 계열(Light 배경 #f7f6f3, Dark 배경 #161513)이다.
+Light/Dark 모두 background·foreground, card·popover, primary·secondary·muted·accent, destructive, border·border-strong·input·ring, success·warning·info·highlight 역할을 제공한다. 공통 디자인 시스템(common-design-system) 기준에 맞춰 2026-12-02에 foreground-subtle(placeholder·3:1)·surface-sunken·surface-hover·surface-pressed(면 위 마우스 올림·누름)·overlay(가림막, `opacity-scrim`과 함께)·link·destructive-hover·info-foreground와 상태별 `*-border`(success·warning·destructive·info)를 더했다. 비활성은 색 토큰 없이 `opacity-disabled` 하나로 표시한다. Dark에서는 그림자 농도를 40~56%로 올린다. CSS 변수 이름은 `--ds-color-<역할>`이다(공통 코어와 같은 접두사). 회색은 따뜻한 계열(Light 배경 #f7f6f3, Dark 배경 #161513)이다.
 
 추천 분류는 `class-basic`·`class-challenge`·`class-unknown`·`class-exclude`(각각 `-muted` 배경)로 쓴다. 값은 success·warning·muted-foreground·destructive를 그대로 가리키므로 분류 색을 바꾸려면 이 별칭만 고친다. 분류는 색만으로 구분하지 않고 글자와 함께 표시한다.
 
 밀도와 앱 틀(2026-11-18 와이어프레임 확정): 컨트롤 높이 40px(`h-control`), 작은 컨트롤 32px(`h-control-sm`), 큰 컨트롤 48px(`h-control-lg`), 누름 영역 40px(`size-touch`)·최소 24px(`size-touch-min`, WCAG 2.5.8), 컨트롤 모서리 10px, 카드 16px(`rounded-surface`), 대화 창 20px(`rounded-dialog`), 왼쪽 아이콘 메뉴 폭 `w-rail`, 화면 머리 `h-header`, 하단 상태바 `h-statusbar`, 본문 최대 폭 `max-w-content`. 쌓임 순서는 `z-dropdown`·`z-sticky`·`z-overlay`·`z-modal`·`z-popover`·`z-toast`·`z-tooltip` 이름으로만 쓰고, 불투명도는 `opacity-disabled`·`opacity-scrim`을 쓴다. 브랜드 강조와 success·info는 별도 역할이며 상태 색상은 지원 결과를 자동 판정하지 않는다.
 
-타입 역할은 Display·Title Lg·Title·Body Lg·Body·Body Sm·Caption·Micro·Mono다. 긴 공고·근거를 읽는 제품 특성에 맞춰 기본 본문 크기와 줄간격을 확보한다. 상세 수치의 정답은 tokens.css에만 둔다. 브랜드 색상 선택은 완료했으며 제품 화면·전체 브랜드 가이드 완성을 의미하지 않는다.
+타입 역할은 Display·Title Lg·Title·Body Lg·Body·Body Sm·Caption·Micro·Mono다. 긴 공고·근거를 읽는 제품 특성에 맞춰 기본 본문 크기와 줄간격을 확보한다. 상세 수치의 정답은 코어 tokens.css에 있다. 브랜드 색상 선택은 완료했으며 제품 화면·전체 브랜드 가이드 완성을 의미하지 않는다.
 
 로고(2026-11-22): `LogoMark`는 인디고 면 위에 올라가는 계단과 다음 한 칸(점)이며 테마 역할 색(`primary`·`primary-foreground`)을 따른다. 인디고 면 위에 올릴 때는 `inverse`, 이름을 함께 보일 때는 `Logo`를 쓴다. 웹 아이콘·데스크톱 아이콘은 같은 도형을 #4F46E5 리터럴로 그린 파일이다. `GoogleMark`는 구글 로그인 버튼 전용 브랜드 마크(18px, 구글 4색 리터럴)라 테마 토큰을 쓰지 않는다. Storybook `공통/화면 부품 > Brand`에서 본다.
 
@@ -44,9 +47,9 @@ spring 설계값과 애니메이션 라이브러리는 제스처 동작을 구�
 
 ## 공통 컴포넌트
 
-`@nextstep/design-system`에서 가져온다. 상태·API·분류 판정은 넣지 않고 화면이 값을 넘긴다. Storybook `공통/버튼`, `공통/화면 부품`에서 기본·비활성·오류·빈 상태·Light/Dark를 확인한다.
+`@nextstep/design-system`에서 가져온다. 공통 컴포넌트는 코어에서 다시 내보내고(아래 입력·표시의 Tag 외 공통 부품, 창), NextStep 전용 부품(분류 `Tag`·`ClassLabel`, `Lane`, `Row*`, `DueDate`, 로고, 틀, 분류 띠가 있는 `Sheet`)은 이 패키지가 소유한다. 상태·API·분류 판정은 넣지 않고 화면이 값을 넘긴다. Storybook `공통/버튼`, `공통/화면 부품`에서 기본·비활성·오류·빈 상태·Light/Dark를 확인한다.
 
-- 입력: `Button`(primary·secondary·quiet·danger·destructive, md·sm, `loading`은 누를 수 없게 하고 회전 아이콘을 붙이며 흐리게 하지 않음. danger는 목록 안 글자형 삭제, destructive는 확인 창의 되돌릴 수 없는 동작), `Field`(라벨·도움말·오류)와 `Input`·`Select`·`Textarea`, `Toggle`(스위치), `Checkbox`·`Radio`(네이티브 입력+라벨, 오류는 `aria-invalid`), `OptionChip`(여러 개 고르기, 버튼)·`CheckChip`(같은 모양의 체크박스 칩, 폼 안), `Segmented`(하나 고르기, 같은 내용의 보기 전환), `Tabs`·`TabPanel`(한 번에 한 구역만 보이는 전환, 가로 밑줄형·세로형, 화살표·Home·End), `FileInput`(끌어다 놓기·눌러 고르기, 처리 중·비활성·오류). 화면에서 `<input type="checkbox|radio|file">`를 직접 꾸미지 않는다.
+- 입력: `Button`(primary·secondary·quiet·danger·destructive, md·sm, `loading`은 누를 수 없게 하고 회전 아이콘을 붙이며 흐리게 하지 않음. danger는 목록 안 글자형 삭제, destructive는 확인 창의 되돌릴 수 없는 동작), `Field`(라벨·도움말·오류)와 `Input`·`Select`·`Textarea`, `Toggle`(스위치), `Checkbox`·`Radio`(네이티브 입력+라벨, 오류는 `aria-invalid`), `OptionChip`(여러 개 고르기, 버튼)·`CheckChip`(같은 모양의 체크박스 칩, 폼 안), `Segmented`(하나 고르기, 같은 내용의 보기 전환), `Tabs`·`TabPanel`(한 번에 한 구역만 보이는 전환, 가로 밑줄형·세로형, 화살표·Home·End), `FileInput`(끌어다 놓기·눌러 고르기, 처리 중·비활성·오류), `Combobox`(입력하며 목록에서 고르기, datalist)·`DateInput`(date 입력)·`Slider`(range 입력) — 코어 1.0.0에서 추가, NextStep 화면에서는 아직 쓰지 않음. 화면에서 `<input type="checkbox|radio|file">`를 직접 꾸미지 않는다.
 - 표시: `Tag`·`ClassLabel`(분류는 색과 글자를 함께), `Lane`(마감·상태 묶음, 접기), `RowList`·`Row`·`RowTrigger`(카드 줄), `DueDate`(D-day, 3일 이하 강조), `StatePanel`(빈 상태·오류, 조건에 맞는 결과가 없을 때 포함), `Loading`·`Skeleton`, `Toast`(잠깐 알리고 사라짐), `Banner`(info·success·warning·destructive, 구역 단위로 남아 있는 알림. 구역을 불러오지 못한 오류는 Banner, 입력·동작 바로 옆 짧은 오류는 글자).
 - 창: `Sheet`. 네이티브 `<dialog>`의 `showModal`로 포커스 가두기·Esc·바깥 비활성을 처리하며 주된 행동은 `footer`에 둔다. `ConfirmDialog`·`useConfirm`(되돌릴 수 없거나 큰 변경의 확인, `window.confirm` 대신. alertdialog, 취소에 먼저 초점, Esc로 취소, 바깥을 눌러도 닫히지 않음). `Menu`·`MenuItem`·`MenuSeparator`(버튼으로 여는 동작 목록, 네이티브 popover, 바깥 클릭·Esc로 닫힘, 위아래 화살표. 링크 항목은 `menuItemClass`).
 - 틀: `AppShell`, `Rail`·`NavItem`(Next.js `Link`를 `link`로 넘김), `PageHeader`, `StatusBar`.
@@ -66,4 +69,4 @@ spring 설계값과 애니메이션 라이브러리는 제스처 동작을 구�
 
 앱의 Tailwind content에는 앱 소스와 공통 UI 패키지 소스를 모두 등록한다. Storybook은 자체 PostCSS/Tailwind 설정으로 같은 preset을 컴파일한다. 런타임 문자열 조합으로 유틸리티 이름을 만들지 말고, 여러 크기·역할이 필요하면 완전한 클래스 문자열을 정적으로 매핑한다.
 
-CSS는 토큰·폰트·전역 base와 Storybook의 후보 토큰 override에 사용한다. 카탈로그의 배치 규칙도 @apply로 같은 Tailwind 유틸리티를 소비한다. 색상표 등 런타임 토큰 값을 시각화하는 샘플의 inline style은 카탈로그 용도이며 제품 스타일의 기본 작성 방식으로 사용하지 않는다.
+CSS는 토큰·폰트·전역 base에 사용한다. 카탈로그의 배치 규칙도 @apply로 같은 Tailwind 유틸리티를 소비한다. 색상표 등 런타임 토큰 값을 시각화하는 샘플의 inline style은 카탈로그 용도이며 제품 스타일의 기본 작성 방식으로 사용하지 않는다.

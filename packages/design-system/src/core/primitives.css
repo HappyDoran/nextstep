@@ -1,0 +1,125 @@
+/* 원시 값. 제품 UI의 색상은 tokens.css의 의미 토큰을 사용한다.
+   팔레트는 의미 토큰이 실제로 가리키는 단계만 둔다(쓰지 않는 단계는 두지 않는다). */
+:root {
+  /* 기본 */
+  --ds-palette-white: #ffffff;
+  --ds-palette-black: #000000;
+  /* 중립(따뜻한 회색) */
+  --ds-palette-neutral-50: #f7f6f3;
+  --ds-palette-neutral-100: #f1efea;
+  --ds-palette-neutral-200: #e6e3dc;
+  --ds-palette-neutral-300: #d6d2c8;
+  --ds-palette-neutral-400: #8f897e;
+  --ds-palette-neutral-600: #625d55;
+  --ds-palette-neutral-900: #1f1d1a;
+  /* 브랜드: 프로젝트가 tokens.css에서 이 단계만 덮어쓴다(node ds.mjs new --brand). 공통 기본은 중립 잉크 */
+  --ds-palette-brand-50: #efede8;
+  --ds-palette-brand-100: #e6e3dc;
+  --ds-palette-brand-200: #d6d2c8;
+  --ds-palette-brand-300: #c4bfb4;
+  --ds-palette-brand-700: #2b2925;
+  --ds-palette-brand-800: #1f1d1a;
+  --ds-palette-brand-900: #141311;
+  --ds-palette-brand-950: #2a2824;
+  /* 상태: 성공·경고·위험·정보. 50 연한 면, 200 테두리, 700·800 글자·채움 */
+  --ds-palette-green-50: #e7f3ec;
+  --ds-palette-green-200: #b6dcc5;
+  --ds-palette-green-700: #277a4c;
+  --ds-palette-amber-50: #fbf0de;
+  --ds-palette-amber-200: #f0d29e;
+  --ds-palette-amber-800: #935700;
+  --ds-palette-red-50: #f9e7e9;
+  --ds-palette-red-200: #efbcc2;
+  --ds-palette-red-700: #b5303f;
+  --ds-palette-red-800: #962632;
+  --ds-palette-blue-50: #edf4ff;
+  --ds-palette-blue-200: #bfd6f6;
+  --ds-palette-blue-700: #205ab5;
+  /* 강조(highlight) */
+  --ds-palette-violet-50: #f0eaff;
+  --ds-palette-violet-300: #bca0ff;
+  --ds-palette-violet-700: #7048c8;
+  /* Dark 테마 전용 면·글자·상태. 브랜드와 무관해 프로젝트가 바꾸지 않는다 */
+  --ds-palette-dark-accent: #2a2824;
+  --ds-palette-dark-border: #322f2a;
+  --ds-palette-dark-border-mid: #45413a;
+  --ds-palette-dark-border-strong: #7d776d;
+  --ds-palette-dark-canvas: #161513;
+  --ds-palette-dark-danger-bg: #3a1e22;
+  --ds-palette-dark-danger-border: #6a2f36;
+  --ds-palette-dark-danger-fill: #ff929b;
+  --ds-palette-dark-danger-hover: #ffb3b9;
+  --ds-palette-dark-highlight: #241b38;
+  --ds-palette-dark-info-bg: #142a46;
+  --ds-palette-dark-info-border: #23477a;
+  --ds-palette-dark-info-fill: #93c5fd;
+  --ds-palette-dark-muted: #aaa49a;
+  --ds-palette-dark-popover: #262420;
+  --ds-palette-dark-subtle: #262420;
+  --ds-palette-dark-success-bg: #1b2e23;
+  --ds-palette-dark-success-border: #2f5a40;
+  --ds-palette-dark-success-fill: #69d695;
+  --ds-palette-dark-sunken: #100f0d;
+  --ds-palette-dark-surface: #1f1e1b;
+  --ds-palette-dark-text: #f1efea;
+  --ds-palette-dark-warning-bg: #33281a;
+  --ds-palette-dark-warning-border: #5c4423;
+  --ds-palette-dark-warning-fill: #f2aa42;
+
+  --ds-space-0: 0;
+  --ds-space-0-5: 0.125rem;
+  --ds-space-1: 0.25rem;
+  --ds-space-1-5: 0.375rem;
+  --ds-space-2: 0.5rem;
+  --ds-space-2-5: 0.625rem;
+  --ds-space-3: 0.75rem;
+  --ds-space-4: 1rem;
+  --ds-space-5: 1.25rem;
+  --ds-space-6: 1.5rem;
+  --ds-space-8: 2rem;
+  --ds-space-10: 2.5rem;
+  --ds-space-12: 3rem;
+  --ds-space-16: 4rem;
+  --ds-space-24: 6rem;
+  --ds-font-family-sans: 'Pretendard Variable', Pretendard, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --ds-font-size-12: 0.75rem;
+  --ds-font-size-14: 0.875rem;
+  --ds-font-size-16: 1rem;
+  --ds-font-size-11: 0.6875rem;
+  --ds-font-size-20: 1.25rem;
+  --ds-font-size-32: 2rem;
+  --ds-font-size-18: 1.125rem;
+  --ds-font-size-24: 1.5rem;
+  --ds-font-weight-regular: 400;
+  --ds-font-weight-semibold: 600;
+  --ds-font-weight-bold: 700;
+  --ds-font-weight-extrabold: 800;
+  --ds-font-family-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --ds-line-height-tight: 1.2;
+  --ds-line-height-normal: 1.5;
+  --ds-line-height-relaxed: 1.75;
+  --ds-radius-xs: 0.25rem;
+  --ds-radius-sm: 0.375rem;
+  --ds-radius-md: 0.5rem;
+  --ds-radius-lg: 0.625rem;
+  --ds-radius-xl: 0.75rem;
+  --ds-radius-2xl: 1rem;
+  --ds-radius-3xl: 1.25rem;
+  --ds-radius-full: 9999px;
+  --ds-shadow-sm: 0 1px 3px rgb(0 0 0 / 8%);
+  --ds-shadow-md: 0 4px 14px rgb(0 0 0 / 12%);
+  --ds-shadow-lg: 0 8px 28px rgb(0 0 0 / 16%);
+  --ds-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ds-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ds-ease-linear: linear;
+  --ds-ease-hover: ease;
+  --ds-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ds-border-width-2: 2px;
+  --ds-duration-fast: 120ms;
+  --ds-duration-base: 200ms;
+  --ds-duration-slow: 320ms;
+  --ds-duration-spin: 900ms;
+  --ds-border-width-1: 1px;
+  --ds-opacity-disabled: 0.5;
+  --ds-opacity-scrim: 0.5;
+}

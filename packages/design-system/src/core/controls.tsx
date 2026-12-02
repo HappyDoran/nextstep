@@ -42,6 +42,22 @@ export function Field({ label, help, error, children }: PropsWithChildren<{ labe
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={join(control, 'h-control', className)} />;
 }
+/**
+ * 입력하며 고르는 칸(Combobox). 네이티브 datalist라 목록 밖 값도 입력할 수 있다.
+ * 목록 밖 값을 막아야 하면 Select를 쓴다. id는 페이지 안에서 겹치지 않게 준다.
+ */
+export function Combobox({ id, options, className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'list'> & { id: string; options: readonly string[] }) {
+  return <><input {...props} id={id} list={`${id}-options`} autoComplete="off" className={join(control, 'h-control', className)} />
+    <datalist id={`${id}-options`}>{options.map(option => <option key={option} value={option} />)}</datalist></>;
+}
+/** 날짜 고르기(DatePicker). 네이티브 date 입력이라 달력·키보드·모바일 휠을 브라우저가 맡는다. 값은 YYYY-MM-DD. */
+export function DateInput({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  return <input type="date" {...props} className={join(control, 'h-control cursor-pointer', className)} />;
+}
+/** 범위 안의 수 고르기(Slider). 네이티브 range라 화살표·Home·End가 동작한다. 지금 값은 옆에 글자로도 보여 준다. */
+export function Slider({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  return <input type="range" {...props} className={join('h-touch-min w-full cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-50', focus, className)} />;
+}
 export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea {...props} className={join(control, 'min-h-24 resize-y py-2.5', className)} />;
 }

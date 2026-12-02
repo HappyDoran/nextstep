@@ -20,10 +20,10 @@ test('타입 역할은 크기·줄간격·굵기·자간을 함께 생성하고 
 test('아이콘·포커스·모션 유틸리티가 CSS 토큰을 소비한다', () => {
   const size = declarationsFor('.size-icon-md');
   assert.equal(size.width, size.height);
-  assert.match(size.width, /var\(--ns-icon-size-md\)/);
-  assert.match(declarationsFor('.stroke-icon')['stroke-width'], /var\(--ns-icon-stroke-width\)/);
-  assert.match(declarationsFor('.duration-fast')['transition-duration'], /var\(--ns-duration-fast\)/);
-  assert.match(declarationsFor('.ease-out')['transition-timing-function'], /var\(--ns-ease-out\)/);
+  assert.match(size.width, /var\(--ds-icon-size-md\)/);
+  assert.match(declarationsFor('.stroke-icon')['stroke-width'], /var\(--ds-icon-stroke-width\)/);
+  assert.match(declarationsFor('.duration-fast')['transition-duration'], /var\(--ds-duration-fast\)/);
+  assert.match(declarationsFor('.ease-out')['transition-timing-function'], /var\(--ds-ease-out\)/);
   let reducesMotion = false;
   result.root.walkAtRules('media', media => {
     if (media.params === '(prefers-reduced-motion: reduce)') media.walkDecls('animation', declaration => { if (declaration.value === 'none') reducesMotion = true; });

@@ -12,7 +12,7 @@
    data-ns-desktop은 layout의 첫 스크립트가 Electron(macOS)에서만 붙인다. 화면 높이는 띠만큼 줄인다. */
 @layer base {
   [data-ns-desktop] body { padding-top: 2rem; }
-  [data-ns-desktop] body::before { content: ''; position: fixed; inset: 0 0 auto; z-index: 50; height: 2rem; background: var(--ns-color-card); -webkit-app-region: drag; }
+  [data-ns-desktop] body::before { content: ''; position: fixed; inset: 0 0 auto; z-index: 50; height: 2rem; background: var(--ds-color-card); -webkit-app-region: drag; }
   [data-ns-desktop] .h-dvh { height: calc(100dvh - 2rem); }
   [data-ns-desktop] .min-h-dvh { min-height: calc(100dvh - 2rem); }
 }
