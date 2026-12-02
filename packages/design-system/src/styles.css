@@ -1,6 +1,5 @@
 /* 전역 자원과 테마 값만 제공한다. UI 스타일은 공유 preset의 Tailwind 유틸리티를 사용한다.
    폰트 → 공통 코어 토큰 → NextStep 토큰(브랜드·분류·앱 틀) 순서로 겹친다. */
 @import 'pretendard/dist/web/variable/pretendardvariable.css';
-@import './core/primitives.css';
 @import './core/tokens.css';
 @import './tokens.css';

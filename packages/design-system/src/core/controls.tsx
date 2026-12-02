@@ -1,3 +1,5 @@
+'use client';
+// 훅·이벤트를 쓰는 클라이언트 컴포넌트. Next.js 서버 컴포넌트에서 import해도 경계가 여기서 나뉜다.
 import { ChevronDown, LoaderCircle, Upload } from 'lucide-react';
 import { useId, useState, type ButtonHTMLAttributes, type DragEvent, type KeyboardEvent, type InputHTMLAttributes, type PropsWithChildren, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
