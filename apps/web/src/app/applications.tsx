@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ExternalLink, Plus, Upload } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, buttonClass, Field, FileInput, Input, Lane, Row, RowList, RowTrigger, Loading, Segmented, Select, Sheet, Skeleton, StatePanel, Tag, Toast, ToastRegion, toastAction, Toggle } from '@nextstep/design-system';
+import { Banner, Button, buttonClass, Field, FileInput, Input, Lane, Loading, Row, RowList, RowTrigger, Segmented, Select, Sheet, Skeleton, StatePanel, Tag, Toast, toastAction, ToastRegion, Toggle, useConfirm } from '@nextstep/design-system';
 import {
   applicationDetailSchema, applicationImportResultSchema, applicationSchema, applicationStatusSchema, readStatusSchema,
   type Application, type ApplicationStatus, type Me,
@@ -148,6 +148,7 @@ function ImportCsv({ open, userKey, onClose }: { open: boolean; userKey: string[
 const fieldsOf = (a: Application): Record<string, unknown> => ({ company: a.company, roleTitle: a.roleTitle, status: a.status, readStatus: a.readStatus, postingUrl: a.postingUrl, lockedFields: a.lockedFields });
 
 function ApplicationDetail({ id, userKey, onClose }: { id: string; userKey: string[]; onClose: () => void }) {
+  const [confirm, confirmDialog] = useConfirm();
   const time = useWhen();
   const client = useQueryClient();
   const detailKey = [...userKey, id];
@@ -171,14 +172,14 @@ function ApplicationDetail({ id, userKey, onClose }: { id: string; userKey: stri
   const submit = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); update.mutate(new FormData(event.currentTarget)); };
   return <Sheet open onClose={onClose} title={d?.company ?? '지원 상세'} eyebrow={d ? <Tag>{d.status}</Tag> : null} meta={d?.roleTitle ?? null}
     footer={d ? <>
-      <Button variant="danger" disabled={remove.isPending} onClick={() => { if (window.confirm('이 지원 건과 변경 이력을 삭제합니다.')) remove.mutate(); }}>삭제</Button>
+      <Button variant="danger" disabled={remove.isPending} onClick={async () => { if (await confirm({ title: '이 지원 건을 삭제할까요?', description: '지원 건과 변경 이력을 함께 지워요. 되돌릴 수 없어요.', confirmLabel: '삭제', tone: 'destructive' })) remove.mutate(); }}>삭제</Button>{confirmDialog}
       <div className="ml-auto flex gap-2">
         {d.postingUrl && <a href={d.postingUrl} target="_blank" rel="noopener noreferrer" className={buttonClass('secondary')}><ExternalLink className={icon} aria-hidden="true" focusable="false" />공고 원문</a>}
         <Button type="submit" form="application-form" disabled={update.isPending}>저장</Button>
       </div>
     </> : null}>
     {detail.isPending ? <Loading label="상세를 불러오고 있습니다." lines={6} />
-      : detail.isError ? <p role="alert" className="text-body-sm text-destructive">{detail.error.message}</p>
+      : detail.isError ? <Banner tone="destructive" title="상세를 불러오지 못했어요">{detail.error.message}</Banner>
         : d && <>
           <form id="application-form" onSubmit={submit} className="grid gap-4 md:grid-cols-2">
             <Field label="회사"><Input name="company" defaultValue={d.company} required /></Field>

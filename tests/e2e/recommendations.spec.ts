@@ -11,7 +11,7 @@ test('이력서 등록·버전 되돌리기·실패 시 유지·프로필 저장
     await expect(page.getByRole('heading', { name: '추천을 받으려면' })).toBeVisible();
     await expect(page.getByRole('button', { name: '공고 가져오기' })).toBeDisabled();
     await page.goto('/settings');
-    await page.getByRole('button', { name: '서류', exact: true }).click();
+    await page.getByRole('tab', { name: '서류', exact: true }).click();
     // 파일을 고르면 바로 올린다(별도 등록 버튼 없음).
     await page.getByLabel(/이력서 올리기/).setInputFiles(fixture('resume-text.pdf'));
     await expect(page.getByRole('heading', { name: 'resume-text.pdf' })).toBeVisible();
@@ -37,7 +37,7 @@ test('이력서 등록·버전 되돌리기·실패 시 유지·프로필 저장
     await expect(alert(page)).toContainText('기존 이력서는 유지됩니다.');
     await expect(page.getByRole('heading', { name: 'resume-text.pdf' })).toBeVisible();
 
-    await page.getByRole('button', { name: '프로필·필터', exact: true }).click();
+    await page.getByRole('tab', { name: '프로필·필터', exact: true }).click();
     await page.getByRole('button', { name: '이력서로 초안 만들기' }).click();
     // 초안은 서버 작업이라 설정 창을 닫아도 계속되고, 끝나면 다른 화면에서도 알린다.
     // e2e 서버는 닿지 않는 Ollama 주소를 써서 실패 흐름만 확인한다(실제 AI 호출 없음). 모델·처리 방식은 화면에 적지 않는다.

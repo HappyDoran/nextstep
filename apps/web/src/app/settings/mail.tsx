@@ -1,7 +1,7 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Checkbox, Field, Input, Loading, Radio, Select } from '@nextstep/design-system';
+import { Banner, Button, Checkbox, Field, Input, Loading, Radio, Select, useConfirm } from '@nextstep/design-system';
 import { jobSchema, type Me } from '@nextstep/contracts';
 import { ACTIVE_JOB, AI_CAUSES, call, SLOW, useMailConnection, useWhen } from '../api-client';
 
@@ -16,6 +16,7 @@ const CONNECT_ERRORS: Record<number, string> = {
 };
 
 export function MailSetting({ me }: { me: Me }) {
+  const [confirm, confirmDialog] = useConfirm();
   const client = useQueryClient();
   const key = ['mail', 'connection', me.id];
   // 동기화 작업이 진행 중일 때만 상태를 다시 읽는다.
@@ -35,7 +36,7 @@ export function MailSetting({ me }: { me: Me }) {
   const disconnect = useMutation({ mutationFn: () => call(`mail/connection?keepApplications=${keep}`, { method: 'DELETE' }), onSuccess: () => { client.setQueryData(key, null); void client.invalidateQueries({ queryKey: ['applications', me.id] }); } });
 
   if (query.isPending) return <Loading label="메일 연결을 확인하고 있습니다." lines={4} />;
-  if (query.isError) return <p role="alert" className="text-destructive">{query.error.message}</p>;
+  if (query.isError) return <Banner tone="destructive" title="메일 연결을 확인하지 못했어요">{query.error.message}</Banner>;
   const conn = query.data;
   if (!conn || reconnect) {
     const submit = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); connect.mutate(new FormData(e.currentTarget)); };
@@ -79,7 +80,7 @@ export function MailSetting({ me }: { me: Me }) {
       <Radio name="keepApplications" checked={keep} onChange={() => setKeep(true)}>유지</Radio>
       <Radio name="keepApplications" checked={!keep} onChange={() => setKeep(false)}>삭제</Radio>
     </fieldset>
-    <div><Button disabled={disconnect.isPending} variant="danger" onClick={() => { if (window.confirm('메일 조회를 멈추고 저장한 비밀번호를 삭제합니다.')) disconnect.mutate(); }}>연결 해제</Button></div>
+    <div><Button disabled={disconnect.isPending} variant="danger" onClick={async () => { if (await confirm({ title: '메일 연결을 해제할까요?', description: '메일 조회를 멈추고 저장한 비밀번호를 삭제해요.', confirmLabel: '연결 해제', tone: 'destructive' })) disconnect.mutate(); }}>연결 해제</Button>{confirmDialog}</div>
     {(sync.isError || backfill.isError || disconnect.isError) && <p role="alert" className="text-body-sm text-destructive">{(sync.error ?? backfill.error ?? disconnect.error)?.message}</p>}
   </div>;
 }

@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, PropsWithChildren, ReactNode } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, CircleAlert, CircleCheck, Info, TriangleAlert, X } from 'lucide-react';
 
 import { focus, join } from './controls.js';
 
@@ -105,4 +105,27 @@ export function GoogleMark() {
     <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
     <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
   </svg>;
+}
+
+const bannerTone = {
+  info: { box: 'border-info-border bg-info-muted', icon: Info, color: 'text-info' },
+  success: { box: 'border-success-border bg-success-muted', icon: CircleCheck, color: 'text-success' },
+  warning: { box: 'border-warning-border bg-warning-muted', icon: TriangleAlert, color: 'text-warning' },
+  destructive: { box: 'border-destructive-border bg-destructive-muted', icon: CircleAlert, color: 'text-destructive' },
+} as const;
+/**
+ * 화면·구역 단위의 지속 알림(불러오기 실패·주의할 상태). 잠깐 알림은 Toast, 입력 하나의 오류는 Field error.
+ * 오류(destructive)는 role="alert"로 바로 읽히고 나머지는 role="status". 색과 함께 아이콘·글자로 뜻을 전한다.
+ */
+export function Banner({ tone = 'info', title, children, action, onDismiss, className }: PropsWithChildren<{ tone?: keyof typeof bannerTone; title?: ReactNode; action?: ReactNode; onDismiss?: () => void; className?: string }>) {
+  const { box, icon: Icon, color } = bannerTone[tone];
+  return <div role={tone === 'destructive' ? 'alert' : 'status'} className={join('flex items-start gap-3 rounded-xl border px-4 py-3.5 text-body-sm', box, className)}>
+    <Icon className={join('mt-0.5 size-icon-md shrink-0 stroke-icon', color)} aria-hidden="true" focusable="false" />
+    <div className="grid min-w-0 flex-1 gap-0.5">
+      {title ? <p className="font-bold text-foreground">{title}</p> : null}
+      {children ? <div className={title ? 'text-muted-foreground' : 'text-foreground'}>{children}</div> : null}
+    </div>
+    {action}
+    {onDismiss ? <button type="button" aria-label="알림 닫기" onClick={onDismiss} className={join('grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-surface-hover', focus)}><X className="size-icon-base shrink-0 stroke-emphasis" aria-hidden="true" focusable="false" /></button> : null}
+  </div>;
 }

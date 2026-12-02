@@ -1,24 +1,32 @@
 import { ChevronDown, LoaderCircle, Upload } from 'lucide-react';
-import { useId, useState, type ButtonHTMLAttributes, type DragEvent, type InputHTMLAttributes, type PropsWithChildren, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { useId, useState, type ButtonHTMLAttributes, type DragEvent, type KeyboardEvent, type InputHTMLAttributes, type PropsWithChildren, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
 export const focus = 'focus-visible:outline focus-visible:outline-focus focus-visible:outline-ring focus-visible:outline-offset-focus';
 export const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' ');
 
 const buttonVariant = {
   primary: 'border-primary bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-active',
-  secondary: 'border-border-strong bg-card text-foreground hover:enabled:bg-muted',
-  quiet: 'border-transparent bg-transparent text-muted-foreground font-medium hover:enabled:bg-muted',
+  secondary: 'border-border-strong bg-card text-foreground hover:enabled:bg-surface-hover active:enabled:bg-surface-pressed',
+  quiet: 'border-transparent bg-transparent text-muted-foreground font-medium hover:enabled:bg-surface-hover active:enabled:bg-surface-pressed',
+  // 되돌릴 수 없는 동작의 확인(ConfirmDialog 등). 목록 안 가벼운 삭제는 글자형 danger.
+  destructive: 'border-destructive bg-destructive text-destructive-foreground hover:enabled:bg-destructive-hover hover:enabled:border-destructive-hover',
   danger: 'border-transparent bg-transparent text-destructive font-medium enabled:hover:bg-destructive-muted',
 } as const;
 const buttonSize = { md: 'h-control px-4 text-body-sm', sm: 'h-control-sm px-3 text-caption' } as const;
 
-export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof buttonVariant; size?: keyof typeof buttonSize };
+export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof buttonVariant; size?: keyof typeof buttonSize; loading?: boolean };
 /** 버튼 모양의 링크(외부 지원 페이지 등)에 같은 모양을 쓴다. */
 export const buttonClass = (variant: keyof typeof buttonVariant = 'primary', size: keyof typeof buttonSize = 'md', className?: string) =>
-  join('inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border font-sans font-semibold transition-[color,background-color,border-color,transform] duration-fast ease-hover motion-safe:active:enabled:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none', buttonVariant[variant], buttonSize[size], focus, className);
-/** 화면마다 주된 행동 하나만 primary로 둔다. 아이콘만 있으면 aria-label을 준다. */
-export function Button({ variant = 'primary', size = 'md', className, ...props }: ButtonProps) {
-  return <button type="button" {...props} className={buttonClass(variant, size, className)} />;
+  join('inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border font-sans font-semibold transition-[color,background-color,border-color,transform] duration-fast ease-hover motion-safe:active:enabled:scale-[0.97] disabled:cursor-not-allowed [&:disabled:not([aria-busy=true])]:opacity-50 aria-busy:cursor-progress motion-reduce:transition-none', buttonVariant[variant], buttonSize[size], focus, className);
+/**
+ * 화면마다 주된 행동 하나만 primary로 둔다. 아이콘만 있으면 aria-label을 준다.
+ * loading: 누를 수 없게 하고 회전 아이콘을 앞에 붙인다. 흐리게 하지 않고 글자·폭을 유지해 자리가 흔들리지 않는다.
+ */
+export function Button({ variant = 'primary', size = 'md', loading = false, disabled, className, children, ...props }: ButtonProps) {
+  return <button type="button" {...props} disabled={disabled || loading} aria-busy={loading || undefined} className={buttonClass(variant, size, className)}>
+    {loading ? <LoaderCircle className="size-icon-base shrink-0 stroke-emphasis animate-spin motion-reduce:animate-none" aria-hidden="true" focusable="false" /> : null}
+    {children}
+  </button>;
 }
 
 const control = join('w-full rounded-control border border-border-strong bg-card px-3 text-body-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground', focus);
@@ -100,9 +108,40 @@ export function FileInput({ title, hint, accept, busy = false, disabled = false,
   </div>;
 }
 
-/** 하나만 고르는 보기 전환(상태별/회사별, 설정 구역). */
+/** 하나만 고르는 보기 전환(상태별/회사별). 같은 자리의 내용 묶음을 바꾸면 Tabs. */
 export function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: readonly { value: T; label: ReactNode }[]; value: T; onChange: (value: T) => void }) {
   return <div role="group" aria-label={label} className="inline-flex flex-wrap gap-1.5">
     {options.map(option => <button key={option.value} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)} className={join('h-control-sm cursor-pointer rounded-full border px-4 text-body-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 duration-fast motion-reduce:transition-none', option.value === value ? 'border-foreground bg-foreground font-semibold text-background' : 'border-border-strong bg-card text-muted-foreground hover:enabled:bg-muted', focus)}>{option.label}</button>)}
   </div>;
+}
+
+/**
+ * 같은 자리의 내용 묶음을 바꾸는 탭(설정 구역 등). 고른 탭만 Tab 키로 들어가고 화살표·Home·End로 옮긴다.
+ * 내용은 TabPanel(같은 id)로 감싼다. 세로(orientation="vertical")는 왼쪽 목록형, 가로는 밑줄형.
+ */
+export function Tabs<T extends string>({ id, label, options, value, onChange, orientation = 'horizontal', className }: { id: string; label: string; options: readonly { value: T; label: ReactNode }[]; value: T; onChange: (value: T) => void; orientation?: 'horizontal' | 'vertical'; className?: string }) {
+  const vertical = orientation === 'vertical';
+  const move = (event: KeyboardEvent<HTMLDivElement>) => {
+    const i = options.findIndex(o => o.value === value);
+    const [prev, next] = vertical ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
+    const to = event.key === prev ? i - 1 : event.key === next ? i + 1 : event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : null;
+    if (to === null) return;
+    event.preventDefault();
+    const target = options[(to + options.length) % options.length]!;
+    onChange(target.value);
+    document.getElementById(`${id}-tab-${target.value}`)?.focus();
+  };
+  return <div role="tablist" aria-label={label} aria-orientation={orientation} onKeyDown={move} className={join(vertical ? 'flex flex-col gap-1' : 'flex gap-1 border-b border-border', className)}>
+    {options.map(option => {
+      const selected = option.value === value;
+      return <button key={option.value} id={`${id}-tab-${option.value}`} type="button" role="tab" aria-selected={selected} aria-controls={`${id}-panel`} tabIndex={selected ? 0 : -1} onClick={() => onChange(option.value)}
+        className={join('cursor-pointer text-body-sm transition-colors duration-fast motion-reduce:transition-none', focus, vertical
+          ? join('h-control rounded-control px-3 text-left', selected ? 'bg-secondary font-bold text-secondary-foreground' : 'text-muted-foreground hover:bg-surface-hover')
+          : join('-mb-px border-b-2 px-3.5 py-2.5', selected ? 'border-foreground font-bold text-foreground' : 'border-transparent font-medium text-muted-foreground hover:text-foreground'))}>{option.label}</button>;
+    })}
+  </div>;
+}
+/** Tabs가 고른 내용. id·value는 Tabs와 같게 준다. */
+export function TabPanel({ id, value, className, children }: PropsWithChildren<{ id: string; value: string; className?: string }>) {
+  return <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${value}`} className={className}>{children}</div>;
 }

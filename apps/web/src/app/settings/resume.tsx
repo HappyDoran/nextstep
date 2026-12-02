@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, Trash2 } from 'lucide-react';
-import { Button, FileInput, Loading, Segmented, Tag, Textarea } from '@nextstep/design-system';
+import { Banner, Button, FileInput, Loading, Segmented, Tag, Textarea, useConfirm } from '@nextstep/design-system';
 import { documentVersionSchema, resumeSchema, resumeFailureSchema, DOCUMENT_VERSION_MAX, type DocumentKind, type Me, type Resume } from '@nextstep/contracts';
 import { call, RequestError, SLOW, useDocument, useWhen } from '../api-client';
 
@@ -50,6 +50,7 @@ export function DocumentsSetting({ me }: { me: Me }) {
 }
 
 function DocumentPanel({ me, kind }: { me: Me; kind: DocumentKind }) {
+  const [confirm, confirmDialog] = useConfirm();
   const when = useWhen();
   const label = DOCUMENT_NAMES[kind];
   const client = useQueryClient();
@@ -71,7 +72,7 @@ function DocumentPanel({ me, kind }: { me: Me; kind: DocumentKind }) {
       hint={save.isPending ? '스캔한 쪽이 있으면 조금 더 걸려요' : '파일을 끌어다 놓거나 눌러서 고르세요 · PDF, MD, Notion ZIP'} />
     {error && <p role="alert" className="text-body-sm text-destructive">{error.message}</p>}
     {query.isPending ? <Loading label={`${label}를 불러오고 있어요.`} lines={4} className="rounded-surface border border-border bg-card p-5" />
-      : query.isError ? <p role="alert" className="text-body-sm text-destructive">{label}를 불러오지 못했어요.</p>
+      : query.isError ? <Banner tone="destructive">{label}를 불러오지 못했어요.</Banner>
         : doc && <section aria-labelledby={`current-${kind}`} className="grid gap-3 rounded-surface border border-border bg-card p-5">
           <div className="flex items-start gap-3">
             <FileText className="mt-0.5 size-icon-md shrink-0 stroke-icon text-primary" aria-hidden="true" focusable="false" />
@@ -92,11 +93,12 @@ function DocumentPanel({ me, kind }: { me: Me; kind: DocumentKind }) {
         {versions.data.filter(v => !v.active).map(v => <li key={v.id} className="flex items-center gap-3 px-4 py-2.5">
           <div className="min-w-0 flex-1"><p className="truncate text-body-sm">{v.filename}</p><p className="text-caption text-muted-foreground">{when(v.createdAt)} · {kb(v.size)}{v.edited ? ' · 내용 고침' : ''}</p></div>
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => activate.mutate(v.id)}>이 버전 사용</Button>
-          <Button size="sm" variant="danger" disabled={busy} aria-label={`${v.filename} 버전 삭제`} onClick={() => { if (window.confirm(`${v.filename} 버전을 삭제합니다.`)) drop.mutate(v.id); }}><Trash2 className={icon} aria-hidden="true" focusable="false" /></Button>
+          <Button size="sm" variant="danger" disabled={busy} aria-label={`${v.filename} 버전 삭제`} onClick={async () => { if (await confirm({ title: '이 버전을 삭제할까요?', description: `${v.filename} 버전을 지워요. 되돌릴 수 없어요.`, confirmLabel: '삭제', tone: 'destructive' })) drop.mutate(v.id); }}><Trash2 className={icon} aria-hidden="true" focusable="false" /></Button>
         </li>)}
       </ul>
     </section>}
-    {doc && <div><Button variant="danger" disabled={busy} onClick={() => { if (window.confirm(`${label}의 모든 버전을 삭제합니다.`)) removeAll.mutate(); }}>{label} 모두 삭제</Button></div>}
+    {doc && <div><Button variant="danger" disabled={busy} onClick={async () => { if (await confirm({ title: `${label}를 모두 삭제할까요?`, description: `${label}의 모든 버전을 지워요. 되돌릴 수 없어요.`, confirmLabel: '모두 삭제', tone: 'destructive' })) removeAll.mutate(); }}>{label} 모두 삭제</Button></div>}
+    {confirmDialog}
   </div>;
 }
 

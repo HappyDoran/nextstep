@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, BriefcaseBusiness, Check, Inbox, LoaderCircle, LogOut, Mail, Settings, Star, WifiOff } from 'lucide-react';
-import { AppShell, Button, Logo, LogoMark, NavItem, PageHeader, Rail, RowList, Row, Skeleton, StatusBar, Toast, ToastRegion, toastAction } from '@nextstep/design-system';
+import { AppShell, Button, Logo, LogoMark, Menu, MenuItem, menuItemClass, MenuSeparator, NavItem, PageHeader, Rail, RowList, Row, Skeleton, StatusBar, Toast, ToastRegion, toastAction } from '@nextstep/design-system';
 import { latestRefreshSchema, type Me } from '@nextstep/contracts';
 import { ACTIVE_JOB, call, noticeKey, useDraftNotice, useMailConnection, useMe, useProfileDraft, useReviews, useWhen } from './api-client';
 import { LAST_PATH_KEY } from './prefs';
@@ -139,20 +139,19 @@ function LoadBar() {
 const subscribeOnline = (notify: () => void) => { window.addEventListener('online', notify); window.addEventListener('offline', notify); return () => { window.removeEventListener('online', notify); window.removeEventListener('offline', notify); }; };
 const useOnline = () => useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
 
-/** 왼쪽 메뉴 맨 아래 계정 메뉴: 로그인한 이메일·설정·로그아웃. 브라우저 기본 팝오버라 바깥을 누르거나 Esc로 닫힌다. */
+/** 왼쪽 메뉴 맨 아래 계정 메뉴: 로그인한 이메일·설정·로그아웃. 공통 Menu(브라우저 기본 팝오버)라 바깥을 누르거나 Esc로 닫힌다. */
 function AccountMenu({ me }: { me: Me }) {
   const signOut = useSignOut();
   const hide = () => document.getElementById('account-menu')?.hidePopover();
-  const item = 'flex h-control w-full cursor-pointer items-center gap-2.5 rounded-control px-3 text-left text-body-sm text-foreground hover:bg-muted focus-visible:outline focus-visible:outline-focus focus-visible:outline-ring';
   return <>
-    <button type="button" popoverTarget="account-menu" aria-label={`계정 메뉴 (${me.email})`} className="grid size-9 cursor-pointer place-items-center rounded-full bg-secondary text-body-sm font-bold uppercase text-secondary-foreground focus-visible:outline focus-visible:outline-focus focus-visible:outline-ring focus-visible:outline-offset-focus">{me.email[0]}</button>
-    <div id="account-menu" popover="auto" className="fixed inset-auto bottom-12 left-[calc(var(--ns-rail-width)+0.5rem)] m-0 w-64 origin-bottom-left [&:popover-open]:animate-pop motion-reduce:[&:popover-open]:animate-fade rounded-surface border border-border bg-popover p-1.5 text-popover-foreground shadow-lg">
+    <button type="button" popoverTarget="account-menu" aria-haspopup="menu" aria-label={`계정 메뉴 (${me.email})`} className="grid size-9 cursor-pointer place-items-center rounded-full bg-secondary text-body-sm font-bold uppercase text-secondary-foreground focus-visible:outline focus-visible:outline-focus focus-visible:outline-ring focus-visible:outline-offset-focus">{me.email[0]}</button>
+    <Menu id="account-menu" label="계정" className="fixed inset-auto bottom-12 left-[calc(var(--ns-rail-width)+0.5rem)] origin-bottom-left">
       <p className="truncate px-3 pb-2 pt-1.5 text-caption text-muted-foreground">{me.email}</p>
-      <a href="#settings" onClick={hide} className={`${item} no-underline`}><Settings className={small} aria-hidden="true" focusable="false" />설정</a>
-      <div className="my-1 border-t border-border" />
-      <button type="button" disabled={signOut.isPending} onClick={() => signOut.mutate()} className={item}><LogOut className={small} aria-hidden="true" focusable="false" />로그아웃</button>
+      <a role="menuitem" href="#settings" onClick={hide} className={menuItemClass()}><Settings className="size-icon-base shrink-0 stroke-icon" aria-hidden="true" focusable="false" />설정</a>
+      <MenuSeparator />
+      <MenuItem icon={LogOut} disabled={signOut.isPending} onClick={() => signOut.mutate()}>로그아웃</MenuItem>
       {signOut.isError && <p role="alert" className="px-3 py-1 text-caption text-destructive">{signOut.error.message}</p>}
-    </div>
+    </Menu>
   </>;
 }
 

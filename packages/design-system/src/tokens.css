@@ -36,10 +36,26 @@
   --ns-color-highlight-muted: var(--ns-palette-violet-50);
   --ns-color-action-hover: var(--ns-palette-indigo-800);
   --ns-color-action-active: var(--ns-palette-indigo-900);
+  --ns-color-surface-hover: var(--ns-palette-neutral-100);
+  --ns-color-surface-pressed: var(--ns-palette-neutral-200);
+  --ns-color-destructive-hover: var(--ns-palette-red-800);
+  --ns-color-surface-sunken: var(--ns-palette-neutral-100);
+  --ns-color-overlay: var(--ns-palette-neutral-900);
+  --ns-color-foreground-subtle: var(--ns-palette-neutral-400);
+  --ns-color-link: var(--ns-palette-blue-700);
+  --ns-color-info-foreground: var(--ns-palette-white);
+  --ns-color-success-border: var(--ns-palette-green-200);
+  --ns-color-warning-border: var(--ns-palette-amber-200);
+  --ns-color-destructive-border: var(--ns-palette-red-200);
+  --ns-color-info-border: var(--ns-palette-blue-200);
 }
 
 [data-ns-theme="dark"] {
   color-scheme: dark;
+  /* Dark에서는 그림자를 진하게 — 높이는 면 밝기(card < popover)와 함께 전달한다. */
+  --ns-shadow-sm: 0 1px 3px rgb(0 0 0 / 40%);
+  --ns-shadow-md: 0 4px 14px rgb(0 0 0 / 48%);
+  --ns-shadow-lg: 0 8px 28px rgb(0 0 0 / 56%);
   --ns-color-background: var(--ns-palette-dark-canvas);
   --ns-color-foreground: var(--ns-palette-dark-text);
   --ns-color-card: var(--ns-palette-dark-surface);
@@ -73,6 +89,18 @@
   --ns-color-highlight-muted: var(--ns-palette-dark-highlight);
   --ns-color-action-hover: var(--ns-palette-indigo-200);
   --ns-color-action-active: var(--ns-palette-indigo-100);
+  --ns-color-surface-hover: var(--ns-palette-dark-subtle);
+  --ns-color-surface-pressed: var(--ns-palette-dark-border);
+  --ns-color-destructive-hover: var(--ns-palette-dark-danger-hover);
+  --ns-color-surface-sunken: var(--ns-palette-dark-sunken);
+  --ns-color-overlay: var(--ns-palette-black);
+  --ns-color-foreground-subtle: var(--ns-palette-dark-border-strong);
+  --ns-color-link: var(--ns-palette-dark-info-fill);
+  --ns-color-info-foreground: var(--ns-palette-dark-canvas);
+  --ns-color-success-border: var(--ns-palette-dark-success-border);
+  --ns-color-warning-border: var(--ns-palette-dark-warning-border);
+  --ns-color-destructive-border: var(--ns-palette-dark-danger-border);
+  --ns-color-info-border: var(--ns-palette-dark-info-border);
 }
 
 /* 테마 역할을 가리키는 별칭은 테마 범위마다 다시 계산되도록 테마 선택자에 둔다(:root에만 두면 Dark에서도 Light 값이 상속된다). */
@@ -145,4 +173,15 @@
   --ns-icon-size-lg: 1.5rem;
   --ns-icon-stroke-width: 1.5;
   --ns-icon-stroke-width-strong: 2;
+  /* 큰 컨트롤·최소 누름 영역(WCAG 2.5.8)·쌓임 순서. 화면 폭 구간은 @media에서 변수를 못 쓰므로 Tailwind 기본(sm 640·md 768·lg 1024·xl 1280)을 따른다. */
+  --ns-control-height-lg: 3rem;
+  --ns-touch-target: 2.5rem;
+  --ns-touch-target-min: 1.5rem;
+  --ns-z-dropdown: 1000;
+  --ns-z-sticky: 1100;
+  --ns-z-overlay: 1200;
+  --ns-z-modal: 1300;
+  --ns-z-popover: 1400;
+  --ns-z-toast: 1500;
+  --ns-z-tooltip: 1600;
 }

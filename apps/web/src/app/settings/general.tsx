@@ -1,6 +1,6 @@
 'use client';
 import { useSyncExternalStore, type ReactNode } from 'react';
-import { Button, Segmented, Toggle } from '@nextstep/design-system';
+import { Button, Segmented, Toggle, useConfirm } from '@nextstep/design-system';
 import { usePrefs } from '../api-client';
 import { resetDevice, setPrefs, type Prefs } from '../prefs';
 
@@ -18,6 +18,7 @@ const desktopVersion = () => /Electron\//.test(navigator.userAgent) ? navigator.
 
 // 일반(기획서 4절 사용 편의): 모두 이 기기에만 저장한다. 데스크톱 앱 전용 항목은 웹에서 숨기지 않고 잠근 이유를 보여 준다.
 export function GeneralSetting() {
+  const [confirm, confirmDialog] = useConfirm();
   const prefs = usePrefs();
   const desktop = useSyncExternalStore(noop, desktopVersion, () => null);
   const set = <K extends keyof Prefs>(key: K) => (value: Prefs[K]) => setPrefs({ [key]: value } as Partial<Prefs>);
@@ -39,7 +40,7 @@ export function GeneralSetting() {
       <Toggle checked={prefs.sound} disabled={!desktop || prefs.notify === 'off'} onChange={e => setPrefs({ sound: e.target.checked })}><span className="sr-only">알림 소리</span></Toggle>
     </Row>
     <Row title="이 기기 설정 초기화" desc="이 기기에 저장한 화면 설정을 처음으로 되돌려요. 로그인과 서버의 자료는 그대로예요.">
-      <Button variant="secondary" onClick={() => { if (window.confirm('이 기기의 화면 설정을 처음으로 되돌립니다.')) { resetDevice(); window.location.reload(); } }}>초기화</Button>
+      <Button variant="secondary" onClick={async () => { if (await confirm({ title: '화면 설정을 초기화할까요?', description: '이 기기의 화면 설정을 처음으로 되돌리고 다시 불러와요.', confirmLabel: '초기화' })) { resetDevice(); window.location.reload(); } }}>초기화</Button>{confirmDialog}
     </Row>
     <p className="text-caption text-muted-foreground">웹 {process.env.NEXT_PUBLIC_BUILD ?? '개발'}{desktop ? ` · 데스크톱 앱 ${desktop}` : ''}</p>
   </div>;

@@ -106,4 +106,22 @@
   --ns-duration-base: 200ms;
   --ns-duration-slow: 320ms;
   --ns-duration-spin: 900ms;
+
+  /* 조사 기반 추가: 상태 테두리·가라앉은 면·가림막·링크 */
+  --ns-palette-black: #000000;
+  --ns-palette-blue-800: #1a4a96;
+  --ns-palette-green-200: #b6dcc5;
+  --ns-palette-amber-200: #f0d29e;
+  --ns-palette-red-200: #efbcc2;
+  --ns-palette-blue-200: #bfd6f6;
+  --ns-palette-dark-sunken: #100f0d;
+  --ns-palette-dark-success-border: #2f5a40;
+  --ns-palette-dark-warning-border: #5c4423;
+  --ns-palette-dark-danger-border: #6a2f36;
+  --ns-palette-dark-info-border: #23477a;
+  --ns-border-width-1: 1px;
+  --ns-opacity-disabled: 0.5;
+  --ns-opacity-scrim: 0.5;
+  --ns-palette-red-800: #962632;
+  --ns-palette-dark-danger-hover: #ffb3b9;
 }

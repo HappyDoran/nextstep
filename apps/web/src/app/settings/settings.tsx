@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, type ReactNode } from 'react';
-import { Sheet } from '@nextstep/design-system';
+import { Sheet, TabPanel, Tabs } from '@nextstep/design-system';
 import type { Me } from '@nextstep/contracts';
 import { useMe } from '../api-client';
 import { Account } from '../account';
@@ -71,11 +71,9 @@ export function SettingsDialog({ me, section, onSection, onClose }: { me: Me; se
   } satisfies Record<Section, ReactNode>;
   return <Sheet open onClose={onClose} size="lg" title="설정" meta="화면·프로필·서류·메일·계정을 관리해요">
     <div className="grid min-h-0 grid-cols-[11rem_minmax(0,1fr)] gap-8">
-      <nav aria-label="설정 구역" className="sticky top-0 flex flex-col gap-1 self-start">
-        {SECTIONS.map(s => <button key={s.value} type="button" aria-pressed={s.value === section} onClick={() => onSection(s.value)}
-          className={`h-control cursor-pointer rounded-control px-3 text-left text-body-sm focus-visible:outline focus-visible:outline-focus focus-visible:outline-ring ${s.value === section ? 'bg-secondary font-bold text-secondary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>{s.label}</button>)}
-      </nav>
-      <div className="min-w-0">{content[section]}</div>
+      {/* 한 번에 한 구역만 보이므로 탭(세로)이다. 화살표 위아래로 구역을 옮긴다. */}
+      <Tabs id="settings" label="설정 구역" orientation="vertical" options={SECTIONS} value={section} onChange={onSection} className="sticky top-0 self-start" />
+      <TabPanel id="settings" value={section} className="min-w-0">{content[section]}</TabPanel>
     </div>
   </Sheet>;
 }

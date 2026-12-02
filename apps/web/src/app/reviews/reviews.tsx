@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Check, Mail } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Field, Input, Loading, Segmented, Select, StatePanel, Tag } from '@nextstep/design-system';
+import { Banner, Button, Field, Input, Loading, Segmented, Select, StatePanel, Tag, useConfirm } from '@nextstep/design-system';
 import { mailStatusSchema, reviewBodySchema, type Application, type Me, type Review } from '@nextstep/contracts';
 import { buttonIcon as icon, call, SLOW, useApplications, useReviews, useWhen } from '../api-client';
 import { Account } from '../account';
@@ -55,6 +55,7 @@ function ReviewList({ me }: { me: Me }) {
 }
 
 function QueueGroup({ company, items, apps, currentId, onSelect, onDone }: { company: string; items: Review[]; apps: Application[]; currentId: string; onSelect: (id: string) => void; onDone: () => void }) {
+  const [confirm, confirmDialog] = useConfirm();
   // 묶음 연결은 지원 건 상태가 바뀌지 않는 메일(더 앞 단계이거나 같은 결과, 열람)만 대상으로 하고 현재 상태를 그대로 보낸다.
   // 확인 목록 확정은 고른 상태로 덮어쓰므로, 메일 상태를 보내면 불합격이 지원 완료로 되돌아갈 수 있다.
   // 열람 메일은 '열람'을 보내 열람 표시만 남긴다(지원 상태는 그대로). 미지원 지원 건은 열람 메일만 대상이 된다(다른 메일 상태는 모두 더 뒤 단계).
@@ -72,7 +73,8 @@ function QueueGroup({ company, items, apps, currentId, onSelect, onDone }: { com
         {target && linkable.length > 0 && <Button size="sm" variant="quiet" className="text-primary" disabled={bulk.isPending} title={`${target.company} · ${target.roleTitle}`}
           onClick={() => bulk.mutate({ list: linkable, body: r => ({ action: 'link', applicationId: r.suggestedApplicationId, status: r.classification === '열람' ? '열람' : apps.find(a => a.id === r.suggestedApplicationId)!.status }) })}>제안대로 {linkable.length}건 연결</Button>}
         {items.length > 1 && <Button size="sm" variant="quiet" disabled={bulk.isPending}
-          onClick={() => { if (window.confirm(`${company} ${items.length}건을 모두 무시할까요? 무시한 메일은 다시 묻지 않습니다.`)) bulk.mutate({ list: items, body: () => ({ action: 'ignore' }) }); }}>모두 무시</Button>}
+          onClick={async () => { if (await confirm({ title: `${company} ${items.length}건을 모두 무시할까요?`, description: '무시한 메일은 다시 묻지 않아요.', confirmLabel: '모두 무시' })) bulk.mutate({ list: items, body: () => ({ action: 'ignore' }) }); }}>모두 무시</Button>}
+        {confirmDialog}
       </div>
     </div>
     {bulk.isError && <p role="alert" className="mb-1 text-caption text-destructive">{bulk.error.message}</p>}
@@ -117,7 +119,7 @@ function ReviewDetail({ review, apps, onDone }: { review: Review; apps: Applicat
         </div>
         {!fullOpen ? <p className="text-muted-foreground">{review.evidence ? `근거: ${review.evidence}` : '저장된 근거 구절이 없습니다.'}</p>
           : full.isPending ? <Loading label="메일함에서 읽고 있습니다." lines={5} />
-            : full.isError ? <p role="alert" className="text-destructive">{full.error.message}</p>
+            : full.isError ? <Banner tone="destructive" title="메일을 읽지 못했어요">{full.error.message}</Banner>
               : <p className="max-h-72 overflow-auto whitespace-pre-wrap leading-relaxed">{full.data.text || '본문이 비어 있습니다.'}</p>}
       </div>
       {(review.company || review.roleTitle) && <p className="text-caption text-muted-foreground">메일에서 읽은 내용: {review.company ?? '회사 미확인'} · {review.roleTitle ?? '직무 미확인'}</p>}

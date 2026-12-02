@@ -30,8 +30,8 @@ export async function signup(page: Page, email: string) {
 
 export async function deleteAccount(page: Page) {
   await page.goto('/settings');
-  await page.getByRole('button', { name: '계정', exact: true }).click();
-  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('tab', { name: '계정', exact: true }).click();
   await page.getByRole('button', { name: '계정 삭제' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: '계정 삭제' }).click();
   await expect(page.getByRole('link', { name: 'Google로 계속하기' })).toBeVisible();
 }

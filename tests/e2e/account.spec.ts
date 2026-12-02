@@ -21,7 +21,7 @@ test('미등록 구글 계정은 코드 입력 화면에서 이어지고, 받은
 
   await page.goto('/settings');
   // 설정은 일반(이 기기 화면 설정)부터 열리고 계정(로그아웃·삭제)은 맨 아래 구역이다.
-  await expect(page.getByRole('button', { name: '일반', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('tab', { name: '일반', exact: true })).toHaveAttribute('aria-selected', 'true');
   // 글자 크기는 다시 열어도 첫 그리기부터, 시작 화면은 새 창에서 적용된다. 알림 조건은 웹에서 잠겨 있다.
   await page.getByRole('group', { name: '글자 크기' }).getByRole('button', { name: '크게', exact: true }).click();
   await page.getByRole('group', { name: '시작 화면' }).getByRole('button', { name: '추천' }).click();
@@ -33,20 +33,26 @@ test('미등록 구글 계정은 코드 입력 화면에서 이어지고, 받은
   await next.close();
   await page.getByRole('group', { name: '글자 크기' }).getByRole('button', { name: '보통' }).click();
   await page.getByRole('group', { name: '시작 화면' }).getByRole('button', { name: '지원 현황' }).click();
-  await page.getByRole('button', { name: '계정', exact: true }).click();
+  await page.getByRole('tab', { name: '계정', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: email })).toHaveText(email);
   await page.getByRole('button', { name: '로그아웃' }).click();
   // 가입한 뒤에는 코드 없이 같은 구글 계정으로 로그인한다. 왼쪽 메뉴의 계정 메뉴로도 로그아웃한다.
   await googleLogin(page, email);
   await expect(page).toHaveTitle(/지원 현황 · NextStep/);
   await page.getByRole('button', { name: `계정 메뉴 (${email})` }).click();
-  await page.getByRole('button', { name: '로그아웃' }).click();
+  await page.getByRole('menu', { name: '계정' }).getByRole('menuitem', { name: '로그아웃' }).click();
   await expect(page.getByRole('link', { name: 'Google로 계속하기' })).toBeVisible();
   await googleLogin(page, email);
   await page.goto('/settings');
-  await page.getByRole('button', { name: '계정', exact: true }).click();
+  await page.getByRole('tab', { name: '계정', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: email })).toBeVisible();
 
+  // 삭제 확인 창은 취소가 먼저 잡히고, 취소하면 아무것도 지우지 않는다.
+  await page.getByRole('button', { name: '계정 삭제' }).click();
+  await expect(page.getByRole('alertdialog').getByRole('button', { name: '취소' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('alertdialog')).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: email })).toBeVisible();
   // 계정을 지우면 다시 미등록 계정이 된다.
   await deleteAccount(page);
   await googleLogin(page, email);

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Button, buttonClass, Field, GoogleMark, Input, Skeleton } from '@nextstep/design-system';
+import { Button, buttonClass, Field, GoogleMark, Input, Skeleton, useConfirm } from '@nextstep/design-system';
 import { pendingSchema, type Pending } from '@nextstep/contracts';
 import { call, ME_KEY, optional, useMe } from './api-client';
 import { clearViews, markSignedIn } from './prefs';
@@ -38,6 +38,7 @@ const fetchPending = async (): Promise<Pending | null> => { const data = await o
 // 로그인 흐름(기획서 0.2.13): 구글 로그인 → 등록 계정은 바로 로그인, 미등록 계정은 운영자에게 초대 코드 요청이 가고
 // 이 화면이 코드 입력 화면이 된다. 대기 상태는 서버 쿠키라 앱을 다시 열어도 입력 화면부터 이어진다.
 export function Account() {
+  const [confirm, confirmDialog] = useConfirm();
   const client = useQueryClient();
   const me = useMe();
   const pending = useQuery({ queryKey: PENDING_KEY, queryFn: fetchPending, enabled: me.data === null, retry: false, refetchOnWindowFocus: false });
@@ -81,9 +82,9 @@ export function Account() {
       </div>
       <section aria-labelledby="account-delete" className="grid gap-3 border-t border-border pt-6">
         <div><h4 id="account-delete" className="text-body-sm font-extrabold">계정 삭제</h4><p className="mt-1 text-body-sm text-muted-foreground">계정과 서류·프로필·지원 현황을 모두 지웁니다. 되돌릴 수 없어요.</p></div>
-        <div><Button disabled={busy} variant="danger" onClick={() => {
-          if (window.confirm('계정과 저장한 자료를 모두 삭제합니다. 되돌릴 수 없습니다.')) remove.mutate();
-        }}>계정 삭제</Button></div>
+        <div><Button disabled={busy} variant="danger" onClick={async () => {
+          if (await confirm({ title: '계정을 삭제할까요?', description: '계정과 서류·프로필·지원 현황을 모두 지워요. 되돌릴 수 없어요.', confirmLabel: '계정 삭제', tone: 'destructive' })) remove.mutate();
+        }}>계정 삭제</Button>{confirmDialog}</div>
       </section>
       {(logout.isError || remove.isError) && <p role="alert" className="text-body-sm text-destructive">{(logout.error ?? remove.error)?.message}</p>}
     </div>;

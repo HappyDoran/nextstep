@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Check, ExternalLink, LoaderCircle, RefreshCw } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, buttonClass, ClassLabel, classTag, DueDate, Field, Input, Lane, Row, RowList, RowTrigger, Select, Sheet, Skeleton, StatePanel, Tag, Toggle } from '@nextstep/design-system';
+import { Banner, Button, buttonClass, ClassLabel, classTag, DueDate, Field, Input, Lane, Row, RowList, RowTrigger, Select, Sheet, Skeleton, StatePanel, Tag, Toggle } from '@nextstep/design-system';
 import { feedbackReasonSchema, jobSchema, profileSchema, type FeedbackReason, recommendationClassSchema, recommendationListSchema, type Job, type Me, type Recommendation } from '@nextstep/contracts';
 import { ACTIVE_JOB, AI_CAUSES, buttonIcon as icon, call, monthDay, SOURCE_NAMES, useApplications, useDocument, useMailConnection, useProfile, useStored, useWhen } from '../api-client';
 import { Account } from '../account';
@@ -130,7 +130,7 @@ function RecommendationList({ me }: { me: Me }) {
   </>;
   return <Frame me={me} title="추천" description="서류와 희망 조건으로 고른 공고" actions={actions}>
     <JobStatus job={currentJob} />
-    {refresh.isError && <p role="alert" className="mb-4 text-body-sm text-destructive">{refresh.error.message}</p>}
+    {refresh.isError && <Banner className="mb-4" tone="destructive" title="공고를 새로 가져오지 못했어요">{refresh.error.message}</Banner>}
 
     <div className="mb-4 flex flex-wrap items-center gap-1.5 text-body-sm text-muted-foreground" role="group" aria-label="분류 필터">
       <span className="mr-1">판정 <b className="text-foreground tabular-nums">{list.data ? visible.length : '–'}</b>건 중</span>

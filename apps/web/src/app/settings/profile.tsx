@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle } from 'lucide-react';
-import { Button, Checkbox, CheckChip, Field, Input, Loading, Textarea } from '@nextstep/design-system';
+import { Banner, Button, Checkbox, CheckChip, Field, Input, Loading, Textarea } from '@nextstep/design-system';
 import { companyTypeSchema, jobFamilySchema, jobSchema, profileSchema, type JobFamily, type Me, type Profile } from '@nextstep/contracts';
 import { ACTIVE_JOB, AI_CAUSES, buttonIcon, call, draftKey, noticeKey, RequestError, useProfile, useProfileDraft, useWhen } from '../api-client';
 
@@ -16,7 +16,7 @@ const list = (text: string) => text.split(',').map(s => s.trim()).filter(Boolean
 export function ProfileSetting({ me }: { me: Me }) {
   const query = useProfile(me);
   if (query.isPending) return <Loading label="프로필을 불러오고 있습니다." lines={8} />;
-  if (query.isError) return <p role="alert" className="text-destructive">{query.error.message}</p>;
+  if (query.isError) return <Banner tone="destructive" title="프로필을 불러오지 못했어요">{query.error.message}</Banner>;
   // 저장할 때마다 key가 바뀌어 폼이 저장값으로 다시 시작한다.
   return <ProfileForm key={query.data?.updatedAt ?? 'new'} me={me} initial={query.data?.profile ?? EMPTY} updatedAt={query.data?.updatedAt ?? null} />;
 }

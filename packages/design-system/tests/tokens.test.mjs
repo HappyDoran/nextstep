@@ -53,7 +53,12 @@ test('Light·Dark의 본문·피드백은 4.5:1, 포커스는 3:1 이상이다',
     }
     for (const action of ['primary', 'action-hover', 'action-active']) assert.ok(ratio('primary-foreground', action) >= 4.5, `${mode}: ${action}`);
     for (const role of ['success', 'warning', 'destructive', 'info']) assert.ok(ratio(role, `${role}-muted`) >= 4.5, `${mode}: ${role} muted`);
-    for (const role of ['primary', 'destructive', 'success', 'warning']) assert.ok(ratio(`${role}-foreground`, role) >= 4.5, `${mode}: ${role} fill`);
+    for (const role of ['primary', 'destructive', 'success', 'warning', 'info']) assert.ok(ratio(`${role}-foreground`, role) >= 4.5, `${mode}: ${role} fill`);
+    for (const bg of ['background', 'card']) assert.ok(ratio('link', bg) >= 4.5, `${mode}: link/${bg}`);
+    for (const bg of ['surface-hover', 'surface-pressed']) assert.ok(ratio('foreground', bg) >= 4.5, `${mode}: foreground/${bg}`);
+    assert.ok(ratio('destructive-foreground', 'destructive-hover') >= 4.5, `${mode}: destructive hover`);
+    // 입력 테두리·placeholder는 UI 경계 기준 3:1
+    for (const ui of ['input', 'foreground-subtle']) assert.ok(ratio(ui, 'card') >= 3, `${mode}: ${ui}/card`);
     for (const role of ['card', 'popover', 'secondary', 'accent']) assert.ok(ratio(`${role}-foreground`, role) >= 4.5, `${mode}: ${role} surface`);
     assert.ok(ratio('highlight', 'highlight-muted') >= 4.5, `${mode}: highlight`);
     // 분류 글자는 자기 연한 배경과 카드 위에서 모두 읽혀야 한다.

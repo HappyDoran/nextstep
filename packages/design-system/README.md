@@ -26,11 +26,11 @@ Lucide React에서 필요한 아이콘을 정적으로 직접 import한다. 전�
 
 ## 현재 적용 기준
 
-Light/Dark 모두 background·foreground, card·popover, primary·secondary·muted·accent, destructive, border·border-strong·input·ring, success·warning·info·highlight 역할을 제공한다. CSS 변수 이름은 `--ns-color-<역할>`이다. 회색은 따뜻한 계열(Light 배경 #f7f6f3, Dark 배경 #161513)이다.
+Light/Dark 모두 background·foreground, card·popover, primary·secondary·muted·accent, destructive, border·border-strong·input·ring, success·warning·info·highlight 역할을 제공한다. 공통 디자인 시스템(common-design-system) 기준에 맞춰 2026-12-02에 foreground-subtle(placeholder·3:1)·surface-sunken·surface-hover·surface-pressed(면 위 마우스 올림·누름)·overlay(가림막, `opacity-scrim`과 함께)·link·destructive-hover·info-foreground와 상태별 `*-border`(success·warning·destructive·info)를 더했다. 비활성은 색 토큰 없이 `opacity-disabled` 하나로 표시한다. Dark에서는 그림자 농도를 40~56%로 올린다. CSS 변수 이름은 `--ns-color-<역할>`이다. 회색은 따뜻한 계열(Light 배경 #f7f6f3, Dark 배경 #161513)이다.
 
 추천 분류는 `class-basic`·`class-challenge`·`class-unknown`·`class-exclude`(각각 `-muted` 배경)로 쓴다. 값은 success·warning·muted-foreground·destructive를 그대로 가리키므로 분류 색을 바꾸려면 이 별칭만 고친다. 분류는 색만으로 구분하지 않고 글자와 함께 표시한다.
 
-밀도와 앱 틀(2026-11-18 와이어프레임 확정): 컨트롤 높이 40px(`h-control`), 작은 컨트롤 32px(`h-control-sm`), 컨트롤 모서리 10px, 카드 16px(`rounded-surface`), 대화 창 20px(`rounded-dialog`), 왼쪽 아이콘 메뉴 폭 `w-rail`, 화면 머리 `h-header`, 하단 상태바 `h-statusbar`, 본문 최대 폭 `max-w-content`. 브랜드 강조와 success·info는 별도 역할이며 상태 색상은 지원 결과를 자동 판정하지 않는다.
+밀도와 앱 틀(2026-11-18 와이어프레임 확정): 컨트롤 높이 40px(`h-control`), 작은 컨트롤 32px(`h-control-sm`), 큰 컨트롤 48px(`h-control-lg`), 누름 영역 40px(`size-touch`)·최소 24px(`size-touch-min`, WCAG 2.5.8), 컨트롤 모서리 10px, 카드 16px(`rounded-surface`), 대화 창 20px(`rounded-dialog`), 왼쪽 아이콘 메뉴 폭 `w-rail`, 화면 머리 `h-header`, 하단 상태바 `h-statusbar`, 본문 최대 폭 `max-w-content`. 쌓임 순서는 `z-dropdown`·`z-sticky`·`z-overlay`·`z-modal`·`z-popover`·`z-toast`·`z-tooltip` 이름으로만 쓰고, 불투명도는 `opacity-disabled`·`opacity-scrim`을 쓴다. 브랜드 강조와 success·info는 별도 역할이며 상태 색상은 지원 결과를 자동 판정하지 않는다.
 
 타입 역할은 Display·Title Lg·Title·Body Lg·Body·Body Sm·Caption·Micro·Mono다. 긴 공고·근거를 읽는 제품 특성에 맞춰 기본 본문 크기와 줄간격을 확보한다. 상세 수치의 정답은 tokens.css에만 둔다. 브랜드 색상 선택은 완료했으며 제품 화면·전체 브랜드 가이드 완성을 의미하지 않는다.
 
@@ -46,9 +46,9 @@ spring 설계값과 애니메이션 라이브러리는 제스처 동작을 구�
 
 `@nextstep/design-system`에서 가져온다. 상태·API·분류 판정은 넣지 않고 화면이 값을 넘긴다. Storybook `공통/버튼`, `공통/화면 부품`에서 기본·비활성·오류·빈 상태·Light/Dark를 확인한다.
 
-- 입력: `Button`(primary·secondary·quiet·danger, md·sm), `Field`(라벨·도움말·오류)와 `Input`·`Select`·`Textarea`, `Toggle`(스위치), `Checkbox`·`Radio`(네이티브 입력+라벨, 오류는 `aria-invalid`), `OptionChip`(여러 개 고르기, 버튼)·`CheckChip`(같은 모양의 체크박스 칩, 폼 안), `Segmented`(하나 고르기), `FileInput`(끌어다 놓기·눌러 고르기, 처리 중·비활성·오류). 화면에서 `<input type="checkbox|radio|file">`를 직접 꾸미지 않는다.
-- 표시: `Tag`·`ClassLabel`(분류는 색과 글자를 함께), `Lane`(마감·상태 묶음, 접기), `RowList`·`Row`·`RowTrigger`(카드 줄), `DueDate`(D-day, 3일 이하 강조), `StatePanel`(빈 상태·오류, 조건에 맞는 결과가 없을 때 포함), `Loading`·`Skeleton`, `Toast`.
-- 창: `Sheet`. 네이티브 `<dialog>`의 `showModal`로 포커스 가두기·Esc·바깥 비활성을 처리하며 주된 행동은 `footer`에 둔다.
+- 입력: `Button`(primary·secondary·quiet·danger·destructive, md·sm, `loading`은 누를 수 없게 하고 회전 아이콘을 붙이며 흐리게 하지 않음. danger는 목록 안 글자형 삭제, destructive는 확인 창의 되돌릴 수 없는 동작), `Field`(라벨·도움말·오류)와 `Input`·`Select`·`Textarea`, `Toggle`(스위치), `Checkbox`·`Radio`(네이티브 입력+라벨, 오류는 `aria-invalid`), `OptionChip`(여러 개 고르기, 버튼)·`CheckChip`(같은 모양의 체크박스 칩, 폼 안), `Segmented`(하나 고르기, 같은 내용의 보기 전환), `Tabs`·`TabPanel`(한 번에 한 구역만 보이는 전환, 가로 밑줄형·세로형, 화살표·Home·End), `FileInput`(끌어다 놓기·눌러 고르기, 처리 중·비활성·오류). 화면에서 `<input type="checkbox|radio|file">`를 직접 꾸미지 않는다.
+- 표시: `Tag`·`ClassLabel`(분류는 색과 글자를 함께), `Lane`(마감·상태 묶음, 접기), `RowList`·`Row`·`RowTrigger`(카드 줄), `DueDate`(D-day, 3일 이하 강조), `StatePanel`(빈 상태·오류, 조건에 맞는 결과가 없을 때 포함), `Loading`·`Skeleton`, `Toast`(잠깐 알리고 사라짐), `Banner`(info·success·warning·destructive, 구역 단위로 남아 있는 알림. 구역을 불러오지 못한 오류는 Banner, 입력·동작 바로 옆 짧은 오류는 글자).
+- 창: `Sheet`. 네이티브 `<dialog>`의 `showModal`로 포커스 가두기·Esc·바깥 비활성을 처리하며 주된 행동은 `footer`에 둔다. `ConfirmDialog`·`useConfirm`(되돌릴 수 없거나 큰 변경의 확인, `window.confirm` 대신. alertdialog, 취소에 먼저 초점, Esc로 취소, 바깥을 눌러도 닫히지 않음). `Menu`·`MenuItem`·`MenuSeparator`(버튼으로 여는 동작 목록, 네이티브 popover, 바깥 클릭·Esc로 닫힘, 위아래 화살표. 링크 항목은 `menuItemClass`).
 - 틀: `AppShell`, `Rail`·`NavItem`(Next.js `Link`를 `link`로 넘김), `PageHeader`, `StatusBar`.
 
 줄 전체를 누르게 할 때 버튼 안에 다른 조작을 넣지 않는다. `RowTrigger`가 줄을 덮고, 줄 안의 선택칸 등은 `relative z-10`으로 그 위에 둔다.
