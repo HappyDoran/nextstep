@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle } from 'lucide-react';
-import { Button, Field, Input, Loading, Textarea } from '@nextstep/design-system';
+import { Button, Checkbox, CheckChip, Field, Input, Loading, Textarea } from '@nextstep/design-system';
 import { companyTypeSchema, jobFamilySchema, jobSchema, profileSchema, type JobFamily, type Me, type Profile } from '@nextstep/contracts';
 import { ACTIVE_JOB, AI_CAUSES, buttonIcon, call, draftKey, noticeKey, RequestError, useProfile, useProfileDraft, useWhen } from '../api-client';
 
@@ -10,7 +10,6 @@ const FAMILIES = jobFamilySchema.options;
 const EMPLOYMENT = ['정규직', '계약직', '인턴', '프리랜서'] as const;
 // 선호(지역·원격·고용 형태·요구 경력)는 기본값 없이 비워 둔다. 비어 있으면 제한 없음.
 const EMPTY: Profile = { jobFamilies: ['프론트엔드'], experiences: [], regions: [], remoteOk: false, employmentTypes: [], careerMax: null, skills: [], summary: '', salaryMin: null, excludeCompanies: [], favoriteCompanies: [], preferredSkills: [], avoidSkills: [], companyTypes: [] };
-const CHIP = 'inline-flex h-control-sm cursor-pointer items-center gap-2 rounded-full border border-border-strong bg-card px-3 text-body-sm text-muted-foreground has-[:checked]:border-primary has-[:checked]:bg-secondary has-[:checked]:font-semibold has-[:checked]:text-secondary-foreground has-[:focus-visible]:outline has-[:focus-visible]:outline-focus has-[:focus-visible]:outline-ring';
 const list = (text: string) => text.split(',').map(s => s.trim()).filter(Boolean);
 
 // 저장한 값만 추천 기준이 된다. 초안은 서버가 만들어 두고(화면을 떠나도 계속), 사용자가 바뀌는 항목을 보고 저장한다.
@@ -81,16 +80,16 @@ function ProfileForm({ me, initial, updatedAt }: { me: Me; initial: Profile; upd
       onSave={() => save.mutate({ profile: applied, consume: true })} onFill={() => { setFilledId(job?.id ?? null); setForm(applied); setSkills(applied.skills.join(', ')); }} onDiscard={() => discard.mutate()} />}
     <fieldset className="flex flex-col gap-3"><legend className="mb-2 text-body-sm font-semibold">희망 직무 (복수 선택)</legend>
       {FAMILIES.map(family => <div key={family} className="flex flex-wrap items-center gap-3">
-        <label className="inline-flex h-control-sm cursor-pointer items-center gap-2 rounded-full border border-border-strong bg-card px-3 text-body-sm text-muted-foreground has-[:checked]:border-primary has-[:checked]:bg-secondary has-[:checked]:font-semibold has-[:checked]:text-secondary-foreground has-[:focus-visible]:outline has-[:focus-visible]:outline-focus has-[:focus-visible]:outline-ring min-w-32"><input type="checkbox" checked={form.jobFamilies.includes(family)} onChange={() => setForm({ ...form, jobFamilies: toggle(form.jobFamilies, family) })} className="size-icon-sm accent-primary" />{family}</label>
+        <CheckChip checked={form.jobFamilies.includes(family)} onChange={() => setForm({ ...form, jobFamilies: toggle(form.jobFamilies, family) })} className="min-w-32">{family}</CheckChip>
         <label className="flex items-center gap-2 text-body-sm">관련 경력(년)<Input type="number" min={0} max={50} step={0.5} value={years(family)} onChange={e => setYears(family, e.target.value)} className="!w-24" /></label>
       </div>)}
     </fieldset>
     <fieldset className="flex flex-col gap-4 rounded-surface border border-border bg-background p-5"><legend className="px-1 text-body-sm font-extrabold">공고 필터 (직접 고르는 선호)</legend>
       <p className="text-body-sm text-muted-foreground">공고를 가져올 때와 추천 목록에 그대로 적용합니다. NextStep이 대신 정하지 않으며, 비워 두면 제한하지 않습니다.</p>
       <Field label="근무 지역 (쉼표로 구분, 예: 서울, 경기 성남시 · 비우면 전국)"><Input value={regions} onChange={e => setRegions(e.target.value)} placeholder="전국" /></Field>
-      <label className="flex items-center gap-2"><input type="checkbox" checked={form.remoteOk} onChange={e => setForm({ ...form, remoteOk: e.target.checked })} className="size-icon-md accent-primary" />지역 밖이라도 전면 원격 공고 포함</label>
+      <Checkbox checked={form.remoteOk} onChange={e => setForm({ ...form, remoteOk: e.target.checked })}>지역 밖이라도 전면 원격 공고 포함</Checkbox>
       <fieldset className="flex flex-wrap gap-2"><legend className="mb-2 text-body-sm font-semibold">고용 형태 (모두 해제하면 전체)</legend>
-        {EMPLOYMENT.map(type => <label key={type} className="inline-flex h-control-sm cursor-pointer items-center gap-2 rounded-full border border-border-strong bg-card px-3 text-body-sm text-muted-foreground has-[:checked]:border-primary has-[:checked]:bg-secondary has-[:checked]:font-semibold has-[:checked]:text-secondary-foreground has-[:focus-visible]:outline has-[:focus-visible]:outline-focus has-[:focus-visible]:outline-ring"><input type="checkbox" checked={form.employmentTypes.includes(type)} onChange={() => setForm({ ...form, employmentTypes: toggle(form.employmentTypes, type) })} className="size-icon-sm accent-primary" />{type}</label>)}
+        {EMPLOYMENT.map(type => <CheckChip key={type} checked={form.employmentTypes.includes(type)} onChange={() => setForm({ ...form, employmentTypes: toggle(form.employmentTypes, type) })}>{type}</CheckChip>)}
       </fieldset>
       <Field label="요구 경력 상한(년) · 이 연차를 넘게 요구하는 경력직 공고는 빼고 가져옵니다. 비우면 제한 없음"><Input type="number" min={0} max={30} step={1} value={form.careerMax ?? ''} onChange={e => setForm({ ...form, careerMax: e.target.value === '' ? null : Number(e.target.value) })} placeholder="제한 없음" className="!w-32" /></Field>
     </fieldset>
@@ -102,7 +101,7 @@ function ProfileForm({ me, initial, updatedAt }: { me: Me; initial: Profile; upd
       {text('preferredSkills', '쓰고 싶은 기술 (쉼표로 구분) · 공고 조건에 있으면 위로', '예: TypeScript, React Native')}
       {text('avoidSkills', '피하고 싶은 기술 (쉼표로 구분) · 필수 조건에 있으면 아래로', '예: jQuery')}
       <fieldset className="flex flex-wrap gap-2"><legend className="mb-2 text-body-sm font-semibold">선호 회사 유형 (공고가 밝힌 경우만 비교, 위로만 올려요)</legend>
-        {companyTypeSchema.options.map(type => <label key={type} className={CHIP}><input type="checkbox" checked={form.companyTypes.includes(type)} onChange={() => setForm({ ...form, companyTypes: toggle(form.companyTypes, type) })} className="size-icon-sm accent-primary" />{type}</label>)}
+        {companyTypeSchema.options.map(type => <CheckChip key={type} checked={form.companyTypes.includes(type)} onChange={() => setForm({ ...form, companyTypes: toggle(form.companyTypes, type) })}>{type}</CheckChip>)}
       </fieldset>
     </fieldset>
     <Field label="업무·도구·기술 (쉼표로 구분)"><Input value={skills} onChange={e => setSkills(e.target.value)} /></Field>

@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { aiStatusSchema, type Me } from '@nextstep/contracts';
-import { Button, Field, Input, Tag, Toggle } from '@nextstep/design-system';
+import { Button, Field, Input, Loading, Tag, Toggle } from '@nextstep/design-system';
 import { call, useWhen } from '../api-client';
 
 type Settings = ReturnType<typeof aiStatusSchema.parse>['settings'];
@@ -23,8 +23,9 @@ export function AiSetting({ me }: { me: Me }) {
   });
   const s = query.data;
   const draft = edited ?? s?.settings;
-  if (query.isPending || !draft) return <p role="status" className="text-body-sm text-muted-foreground">연결 상태를 불러오고 있어요.</p>;
-  if (query.isError || !s) return <p role="alert" className="text-body-sm text-destructive">연결 상태를 불러오지 못했어요.</p>;
+  // 첫 조회가 실패하면 draft가 없으므로 오류를 먼저 본다(아니면 로딩에 머문다).
+  if (query.isError) return <p role="alert" className="text-body-sm text-destructive">연결 상태를 불러오지 못했어요.</p>;
+  if (!s || !draft) return <Loading label="연결 상태를 불러오고 있어요." lines={6} />;
   const tools = [{ key: 'codex', name: 'Codex', status: s.runner?.codex }, { key: 'claude', name: 'Claude', status: s.runner?.claude }] as const;
   const stateOf = (key: 'codex' | 'claude', tool: typeof tools[number]['status']) => s.providers.includes(key) ? { tag: '기본', label: '연결됨' }
     : !s.runner ? { tag: '미확인', label: '연결 전' } : !tool?.installed ? { tag: '도전', label: '설치 필요' } : !tool.loggedIn ? { tag: '도전', label: '로그인 필요' }

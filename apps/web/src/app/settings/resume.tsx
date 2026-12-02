@@ -1,8 +1,8 @@
 'use client';
-import { useId, useState, type DragEvent } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileText, LoaderCircle, Trash2, Upload } from 'lucide-react';
-import { Button, Loading, Segmented, Tag, Textarea } from '@nextstep/design-system';
+import { FileText, Trash2 } from 'lucide-react';
+import { Button, FileInput, Loading, Segmented, Tag, Textarea } from '@nextstep/design-system';
 import { documentVersionSchema, resumeSchema, resumeFailureSchema, DOCUMENT_VERSION_MAX, type DocumentKind, type Me, type Resume } from '@nextstep/contracts';
 import { call, RequestError, SLOW, useDocument, useWhen } from '../api-client';
 
@@ -66,7 +66,9 @@ function DocumentPanel({ me, kind }: { me: Me; kind: DocumentKind }) {
   const busy = activate.isPending || drop.isPending || removeAll.isPending;
 
   return <div className="grid gap-5">
-    <Dropzone label={label} uploading={save.isPending} replacing={Boolean(doc)} onFile={file => save.mutate(file)} />
+    <FileInput accept={ACCEPT} busy={save.isPending} onFile={file => save.mutate(file)}
+      title={save.isPending ? `${label}를 읽는 중이에요` : doc ? `새 ${label} 버전 올리기` : `${label} 올리기`}
+      hint={save.isPending ? '스캔한 쪽이 있으면 조금 더 걸려요' : '파일을 끌어다 놓거나 눌러서 고르세요 · PDF, MD, Notion ZIP'} />
     {error && <p role="alert" className="text-body-sm text-destructive">{error.message}</p>}
     {query.isPending ? <Loading label={`${label}를 불러오고 있어요.`} lines={4} className="rounded-surface border border-border bg-card p-5" />
       : query.isError ? <p role="alert" className="text-body-sm text-destructive">{label}를 불러오지 못했어요.</p>
@@ -96,21 +98,6 @@ function DocumentPanel({ me, kind }: { me: Me; kind: DocumentKind }) {
     </section>}
     {doc && <div><Button variant="danger" disabled={busy} onClick={() => { if (window.confirm(`${label}의 모든 버전을 삭제합니다.`)) removeAll.mutate(); }}>{label} 모두 삭제</Button></div>}
   </div>;
-}
-
-/** 파일 놓는 곳: 끌어다 놓거나 눌러서 고르면 바로 올린다. 실제 입력은 화면에서 숨기고 라벨이 버튼 역할을 한다. */
-function Dropzone({ label, uploading, replacing, onFile }: { label: string; uploading: boolean; replacing: boolean; onFile: (file: File) => void }) {
-  const id = useId();
-  const [over, setOver] = useState(false);
-  const take = (file: File | undefined) => { if (file && !uploading) onFile(file); };
-  const onDrop = (event: DragEvent) => { event.preventDefault(); setOver(false); take(event.dataTransfer.files[0]); };
-  return <label htmlFor={id} onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}
-    className={`flex cursor-pointer flex-col items-center gap-2 rounded-surface border-2 border-dashed px-6 py-7 text-center transition-colors duration-fast has-[:focus-visible]:outline has-[:focus-visible]:outline-focus has-[:focus-visible]:outline-ring motion-reduce:transition-none ${over ? 'border-primary bg-secondary' : 'border-border-strong bg-background hover:border-primary hover:bg-muted'} ${uploading ? 'pointer-events-none opacity-70' : ''}`}>
-    <input id={id} type="file" accept={ACCEPT} className="sr-only" disabled={uploading} onChange={e => { take(e.target.files?.[0]); e.target.value = ''; }} />
-    {uploading ? <LoaderCircle className="size-icon-lg shrink-0 animate-spin stroke-icon text-primary motion-reduce:animate-none" aria-hidden="true" focusable="false" /> : <Upload className="size-icon-lg shrink-0 stroke-icon text-primary" aria-hidden="true" focusable="false" />}
-    <span className="text-body-sm font-semibold">{uploading ? `${label}를 읽는 중이에요` : replacing ? `새 ${label} 버전 올리기` : `${label} 올리기`}</span>
-    <span className="text-caption text-muted-foreground">{uploading ? '스캔한 쪽이 있으면 조금 더 걸려요' : '파일을 끌어다 놓거나 눌러서 고르세요 · PDF, MD, Notion ZIP'}</span>
-  </label>;
 }
 
 function TextEditor({ doc, saving, onSave }: { doc: Resume; saving: boolean; onSave: (text: string) => void }) {

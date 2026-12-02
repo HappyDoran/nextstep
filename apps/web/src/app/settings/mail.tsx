@@ -1,7 +1,7 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Field, Input, Loading, Select } from '@nextstep/design-system';
+import { Button, Checkbox, Field, Input, Loading, Radio, Select } from '@nextstep/design-system';
 import { jobSchema, type Me } from '@nextstep/contracts';
 import { ACTIVE_JOB, AI_CAUSES, call, SLOW, useMailConnection, useWhen } from '../api-client';
 
@@ -51,7 +51,7 @@ export function MailSetting({ me }: { me: Me }) {
       </section>
       <Field label="네이버 메일 주소"><Input name="account" type="email" required autoComplete="off" defaultValue={conn?.account} /></Field>
       <Field label="애플리케이션 비밀번호"><Input name="appPassword" type="password" required autoComplete="off" /></Field>
-      <label className="flex items-start gap-2 text-body-sm"><input name="consent" type="checkbox" required className="mt-1 size-icon-md accent-primary" />NextStep에 가입한 뒤 받은 메일(보낸·임시·휴지통·스팸 제외)을 읽기 전용으로 조회하고, 이후 새 메일을 1시간마다 확인하는 데 동의합니다. 가입 전에 받은 메일은 연결한 뒤 &lsquo;과거 범위 넓히기&rsquo;로 직접 가져올 수 있어요.</label>
+      <Checkbox name="consent" required>NextStep에 가입한 뒤 받은 메일(보낸·임시·휴지통·스팸 제외)을 읽기 전용으로 조회하고, 이후 새 메일을 1시간마다 확인하는 데 동의합니다. 가입 전에 받은 메일은 연결한 뒤 &lsquo;과거 범위 넓히기&rsquo;로 직접 가져올 수 있어요.</Checkbox>
       <div className="flex flex-wrap gap-2"><Button type="submit" disabled={connect.isPending}>연결 검사 후 연결</Button>{conn && <Button variant="quiet" onClick={() => setReconnect(false)}>취소</Button>}</div>
       {connect.isError && <p role="alert" className="text-body-sm text-destructive">{connect.error.message}</p>}
     </form>;
@@ -76,8 +76,8 @@ export function MailSetting({ me }: { me: Me }) {
       <Button variant="secondary" disabled={backfill.isPending || active} onClick={() => backfill.mutate()}>더 오래된 메일 가져오기</Button>
     </div>}
     <fieldset className="flex flex-col gap-1.5 text-body-sm font-semibold"><legend className="mb-1">연결 해제 시 메일로 만든 지원 건</legend>
-      <label className="flex items-center gap-2"><input type="radio" checked={keep} onChange={() => setKeep(true)} className="accent-primary" />유지</label>
-      <label className="flex items-center gap-2"><input type="radio" checked={!keep} onChange={() => setKeep(false)} className="accent-primary" />삭제</label>
+      <Radio name="keepApplications" checked={keep} onChange={() => setKeep(true)}>유지</Radio>
+      <Radio name="keepApplications" checked={!keep} onChange={() => setKeep(false)}>삭제</Radio>
     </fieldset>
     <div><Button disabled={disconnect.isPending} variant="danger" onClick={() => { if (window.confirm('메일 조회를 멈추고 저장한 비밀번호를 삭제합니다.')) disconnect.mutate(); }}>연결 해제</Button></div>
     {(sync.isError || backfill.isError || disconnect.isError) && <p role="alert" className="text-body-sm text-destructive">{(sync.error ?? backfill.error ?? disconnect.error)?.message}</p>}

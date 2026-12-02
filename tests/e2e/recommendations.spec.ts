@@ -139,7 +139,7 @@ test('추천 목록 표시·관심 없음·지원 현황 저장과 작업 실패
     await page.getByRole('dialog').getByRole('button', { name: '닫기' }).click();
     await page.getByLabel('검색(제목·회사)').fill('');
     await page.getByRole('button', { name: '도전' }).click();
-    await expect(page.getByRole('status').filter({ hasText: '조건에 맞는 추천이 없습니다.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '조건에 맞는 추천이 없어요' })).toBeVisible();
     await page.unroute('**/api/recommendations/p2/feedback');
     await page.unroute('**/api/recommendations');
     await page.goto('/');

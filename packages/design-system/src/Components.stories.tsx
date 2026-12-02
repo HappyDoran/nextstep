@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { BriefcaseBusiness, Check, Inbox, Mail, RefreshCw, Settings, Star } from 'lucide-react';
-import { AppShell, Button, buttonClass, ClassLabel, DueDate, Field, GoogleMark, Logo, LogoMark, Input, Lane, NavItem, OptionChip, PageHeader, Rail, Row, RowList, RowTrigger, Segmented, Select, Sheet, Skeleton, StatePanel, StatusBar, Tag, Textarea, Toast, Toggle, type Classification } from './index.js';
+import { AppShell, Button, buttonClass, Checkbox, CheckChip, ClassLabel, DueDate, Field, FileInput, GoogleMark, Logo, LogoMark, Input, Lane, NavItem, OptionChip, PageHeader, Radio, Rail, Row, RowList, RowTrigger, Segmented, Select, Sheet, Skeleton, StatePanel, StatusBar, Tag, Textarea, Toast, Toggle, type Classification } from './index.js';
 
 // 모든 공고·회사는 예시 데이터다.
 const meta = { title: '공통/화면 부품', parameters: { layout: 'fullscreen' } } satisfies Meta;
@@ -33,6 +33,38 @@ export const Fields: Story = {
       <Segmented label="묶는 방식" value={view} onChange={setView} options={[{ value: '상태별', label: '상태별' }, { value: '회사별', label: '회사별' }]} />
       {/* 비활성: fieldset disabled로 감싸면 안의 선택지가 함께 잠긴다(설정 일반의 데스크톱 전용 항목). */}
       <fieldset disabled className="contents"><Segmented label="비활성 예시" value="모두" onChange={() => undefined} options={[{ value: '모두', label: '모두' }, { value: '끄기', label: '끄기' }]} /></fieldset>
+    </div>;
+  },
+};
+
+// 체크박스·라디오·체크박스 칩·파일 입력의 기본·선택·비활성·오류.
+export const Choices: Story = {
+  render: function Render() {
+    const [keep, setKeep] = useState(true);
+    const [busy, setBusy] = useState(false);
+    return <div className="grid max-w-xl gap-6 p-6">
+      <div className="grid gap-2">
+        <Checkbox>지역 밖이라도 전면 원격 공고 포함</Checkbox>
+        <Checkbox defaultChecked>선택됨</Checkbox>
+        <Checkbox disabled>비활성</Checkbox>
+        <Checkbox disabled defaultChecked>비활성·선택됨</Checkbox>
+        <Checkbox required aria-invalid="true" aria-describedby="consent-error">받은 메일을 읽기 전용으로 조회하고, 이후 새 메일을 1시간마다 확인하는 데 동의합니다. 줄이 길어지면 상자는 첫 줄에 맞춰요.</Checkbox>
+        <p id="consent-error" role="alert" className="text-caption text-destructive">동의해야 연결할 수 있어요</p>
+      </div>
+      <fieldset className="grid gap-1.5 text-body-sm font-semibold"><legend className="mb-1">연결 해제 시 메일로 만든 지원 건</legend>
+        <Radio name="keep" checked={keep} onChange={() => setKeep(true)}>유지</Radio>
+        <Radio name="keep" checked={!keep} onChange={() => setKeep(false)}>삭제</Radio>
+        <Radio name="keep" disabled>비활성</Radio>
+      </fieldset>
+      <fieldset className="flex flex-wrap gap-2"><legend className="mb-2 text-body-sm font-semibold">고용 형태</legend>
+        <CheckChip defaultChecked>정규직</CheckChip>
+        <CheckChip>계약직</CheckChip>
+        <CheckChip disabled>인턴</CheckChip>
+        <CheckChip aria-invalid="true">오류</CheckChip>
+      </fieldset>
+      <FileInput accept=".csv,text/csv" busy={busy} title={busy ? 'CSV를 가져오고 있어요' : 'CSV 파일 올리기'} hint="파일을 끌어다 놓거나 눌러서 고르세요 · CSV" onFile={() => { setBusy(true); setTimeout(() => setBusy(false), 1500); }} />
+      <FileInput disabled title="이력서 올리기" hint="비활성" onFile={() => undefined} />
+      <FileInput title="이력서 올리기" hint="PDF, MD, Notion ZIP" error="PDF·MD·Notion ZIP 파일만 등록할 수 있습니다." onFile={() => undefined} />
     </div>;
   },
 };

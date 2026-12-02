@@ -46,8 +46,8 @@ spring 설계값과 애니메이션 라이브러리는 제스처 동작을 구�
 
 `@nextstep/design-system`에서 가져온다. 상태·API·분류 판정은 넣지 않고 화면이 값을 넘긴다. Storybook `공통/버튼`, `공통/화면 부품`에서 기본·비활성·오류·빈 상태·Light/Dark를 확인한다.
 
-- 입력: `Button`(primary·secondary·quiet·danger, md·sm), `Field`(라벨·도움말·오류)와 `Input`·`Select`·`Textarea`, `Toggle`(스위치), `OptionChip`(여러 개 고르기), `Segmented`(하나 고르기).
-- 표시: `Tag`·`ClassLabel`(분류는 색과 글자를 함께), `Lane`(마감·상태 묶음, 접기), `RowList`·`Row`·`RowTrigger`(카드 줄), `DueDate`(D-day, 3일 이하 강조), `StatePanel`(빈 상태·오류), `Skeleton`, `Toast`.
+- 입력: `Button`(primary·secondary·quiet·danger, md·sm), `Field`(라벨·도움말·오류)와 `Input`·`Select`·`Textarea`, `Toggle`(스위치), `Checkbox`·`Radio`(네이티브 입력+라벨, 오류는 `aria-invalid`), `OptionChip`(여러 개 고르기, 버튼)·`CheckChip`(같은 모양의 체크박스 칩, 폼 안), `Segmented`(하나 고르기), `FileInput`(끌어다 놓기·눌러 고르기, 처리 중·비활성·오류). 화면에서 `<input type="checkbox|radio|file">`를 직접 꾸미지 않는다.
+- 표시: `Tag`·`ClassLabel`(분류는 색과 글자를 함께), `Lane`(마감·상태 묶음, 접기), `RowList`·`Row`·`RowTrigger`(카드 줄), `DueDate`(D-day, 3일 이하 강조), `StatePanel`(빈 상태·오류, 조건에 맞는 결과가 없을 때 포함), `Loading`·`Skeleton`, `Toast`.
 - 창: `Sheet`. 네이티브 `<dialog>`의 `showModal`로 포커스 가두기·Esc·바깥 비활성을 처리하며 주된 행동은 `footer`에 둔다.
 - 틀: `AppShell`, `Rail`·`NavItem`(Next.js `Link`를 `link`로 넘김), `PageHeader`, `StatusBar`.
 

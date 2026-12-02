@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ExternalLink, Plus, Upload } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, buttonClass, Field, Input, Lane, Row, RowList, RowTrigger, Loading, Segmented, Select, Sheet, Skeleton, StatePanel, Tag, Toast, ToastRegion, toastAction, Toggle } from '@nextstep/design-system';
+import { Button, buttonClass, Field, FileInput, Input, Lane, Row, RowList, RowTrigger, Loading, Segmented, Select, Sheet, Skeleton, StatePanel, Tag, Toast, ToastRegion, toastAction, Toggle } from '@nextstep/design-system';
 import {
   applicationDetailSchema, applicationImportResultSchema, applicationSchema, applicationStatusSchema, readStatusSchema,
   type Application, type ApplicationStatus, type Me,
@@ -65,7 +65,7 @@ export function Applications({ me }: { me: Me }) {
     {list.isPending ? <><p role="status" className="sr-only">지원 현황을 불러오고 있습니다.</p><RowList>{[0, 1, 2].map(i => <Row key={i} className="grid-cols-[1fr_10rem]"><div className="grid gap-2"><Skeleton className="h-3.5 w-2/5" /><Skeleton className="w-1/4" /></div><Skeleton className="h-6" /></Row>)}</RowList></>
       : list.isError ? <StatePanel tone="error" title="지원 현황을 불러오지 못했어요" description={list.error.message} actions={<Button variant="secondary" disabled={list.isFetching} onClick={() => { void list.refetch(); }}>다시 시도</Button>} />
         : all.length === 0 ? <StatePanel title="아직 지원 건이 없어요" description="등록한 지원 건이 없습니다. 지원을 마친 공고를 직접 등록하거나, 엑셀·Notion에서 내보낸 CSV로 한 번에 가져오세요. 메일을 연결하면 접수 메일로도 생겨요." actions={<><Button variant="secondary" onClick={() => setDialog('csv')}>CSV 가져오기</Button><Button onClick={() => setDialog('new')}>직접 등록</Button></>} />
-          : items.length === 0 ? <p role="status" className="py-10 text-center text-muted-foreground">조건에 맞는 지원 건이 없습니다.</p>
+          : items.length === 0 ? <StatePanel title="조건에 맞는 지원 건이 없어요" description="검색어나 상태 필터를 바꿔 보세요." />
             : <>
               {names.map(name => {
                 const rows = items.filter(i => groupOf(i) === name);
@@ -140,10 +140,8 @@ function ImportCsv({ open, userKey, onClose }: { open: boolean; userKey: string[
   });
   return <Sheet open={open} onClose={onClose} size="sm" title="CSV로 한 번에 등록" meta="엑셀·Notion에서 내보낸 지원 현황">
     <p className="text-body-sm text-muted-foreground">필요한 열은 회사·직무·상태(지원 완료·이력서 열람·서류 합격·불합격 등)이고 공고URL은 선택입니다. 이미 있는 회사·직무는 건너뛰고, 확인 목록의 연결 불명 메일은 가져온 지원 건으로 다시 연결해 봅니다. 파일은 서버에 남기지 않습니다.</p>
-    <Field label="CSV 파일"><input type="file" accept=".csv,text/csv" disabled={run.isPending} onChange={e => { const file = e.target.files?.[0]; if (file) run.mutate(file); e.target.value = ''; }} className="w-full cursor-pointer rounded-control border-2 border-dashed border-border-strong bg-background p-4 text-body-sm text-muted-foreground file:mr-3 file:h-control-sm file:cursor-pointer file:rounded-control file:border file:border-border-strong file:bg-card file:px-3 file:font-semibold file:text-foreground" /></Field>
-    {run.isPending && <p role="status" className="text-body-sm text-muted-foreground">가져오고 있습니다.</p>}
+    <FileInput accept=".csv,text/csv" busy={run.isPending} title={run.isPending ? 'CSV를 가져오고 있어요' : 'CSV 파일 올리기'} hint="파일을 끌어다 놓거나 눌러서 고르세요 · CSV" error={run.isError ? run.error.message : undefined} onFile={file => run.mutate(file)} />
     {run.data && <p role="status" className="text-body-sm">등록 {run.data.imported}건 · 이미 있음 {run.data.duplicates}건 · 형식 오류 {run.data.invalid}건{run.data.requeued ? ` · 확인 요청 ${run.data.requeued}건을 다시 연결하는 중` : ''}</p>}
-    {run.isError && <p role="alert" className="text-body-sm text-destructive">{run.error.message}</p>}
   </Sheet>;
 }
 
