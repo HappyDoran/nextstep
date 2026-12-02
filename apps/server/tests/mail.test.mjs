@@ -324,6 +324,30 @@ test('AI 응답 시간 초과는 그 메일만 시도 횟수를 쓰고 다음 �
   } finally { await s.done(); }
 });
 
+test('AI 해석이 한도까지 시간 초과면 플랫폼 제목의 회사로 반영하고, 제목에서 못 읽으면 확인 요청으로 넘긴다', async () => {
+  // 2026-11-17 실제: 사람인 열람 메일이 시간 초과 3번 뒤 연결 불명에 멈춰 같은 회사 지원 건에 붙지 않았다(합성 문구).
+  const s = await setup();
+  try {
+    const a = await s.signup('a@example.com');
+    s.state.mails = [mail(1, 'help@saramin.co.kr', '[사람인] 지원하신 (주)가상과학에서 테스터님의 이력서를 열람하였습니다.'), mail(2, 'hr@x.example', '서류 전형 결과 안내', '아쉽게도 함께하기 어렵습니다')];
+    await s.app.inject({ method: 'PUT', url: '/mail/connection', headers: { cookie: a }, payload: { account: 'tester@naver.com', appPassword: 'app-password', consent: true } });
+    const db = openDatabase(s.path);
+    try {
+      const userId = db.prepare('SELECT id FROM users').get().id;
+      db.prepare("INSERT INTO applications (id, user_id, company, role_title, status, created_at, updated_at, origin) VALUES ('app', ?, '가상과학', '프론트엔드 개발자', '지원 완료', '2026-11-15', '2026-11-15', 'manual')").run(userId);
+      const interpret = async () => { throw new AiError('ai_timeout'); };
+      const bodies = async (_a, _p, refs) => new Map(refs.map(r => [`${r.mailbox}:${r.uid}`, { text: '본문', links: [], fromAddress: r.uid === 1 ? 'help@saramin.co.kr' : 'hr@x.example' }]));
+      for (let i = 0; i < 3; i++) {
+        if (i) await s.app.inject({ method: 'POST', url: '/mail/sync', headers: { cookie: a } });
+        await runNext(db, createMailHandler(db, loadSecretKey(join(s.dir, 'secret.key')), async () => [{ mailbox: 'INBOX', uidValidity: '7', messages: i ? [] : s.state.mails, oldestDate: null, complete: true }], { interpret, bodies }));
+      }
+      const rows = db.prepare('SELECT subject, outcome, interpret_attempts n FROM mail_messages ORDER BY subject').all().map(r => [r.outcome, r.n]);
+      assert.deepEqual(rows, [['applied', 3], ['review', 3]]);
+      assert.equal(db.prepare("SELECT read_status FROM applications WHERE id = 'app'").get().read_status, '열람');
+    } finally { db.close(); }
+  } finally { await s.done(); }
+});
+
 test('AI가 플랫폼 이름이나 지시문이 섞인 문자열을 회사로 내면 지원 건을 만들지 않고 확인받는다', async () => {
   const { applyInterpretation } = await import('../dist/mail/apply.js');
   const s = await setup();

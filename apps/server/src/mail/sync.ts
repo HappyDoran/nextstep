@@ -135,12 +135,12 @@ function unreadable(db: DatabaseSync, userId: string, row: Unlinked) {
   });
 }
 
-type Unlinked = { id: string; message_key: string; subject: string; received_at: string | null; classification: string; platform: string | null; mailbox: string | null; uid_validity: string | null; uid: number | null };
+type Unlinked = { id: string; message_key: string; subject: string; received_at: string | null; classification: string; platform: string | null; mailbox: string | null; uid_validity: string | null; uid: number | null; interpret_attempts: number };
 
 // 규칙으로 대상을 찾지 못한 메일을 AI로 해석해 지원 건 생성·연결·확인 요청으로 넘긴다.
 // 오래된 메일부터 해석한다: 지원 완료 메일로 지원 건이 먼저 생겨야 뒤의 열람·결과 메일이 그 건에 붙는다(2026-11-14 실측: 최신순이면 열람 0%).
 async function interpretUnlinked(db: DatabaseSync, userId: string, ai: { interpret: Interpret; bodies: MailBodySource }, cached: Map<string, MailBody>, counts: Counts, account: string, password: string, aiFailureCodes: Record<string, number>) {
-  const rows = db.prepare(`SELECT id, message_key, subject, received_at, classification, platform, mailbox, uid_validity, uid FROM mail_messages
+  const rows = db.prepare(`SELECT id, message_key, subject, received_at, classification, platform, mailbox, uid_validity, uid, interpret_attempts FROM mail_messages
     WHERE user_id = ? AND outcome = 'unlinked' AND interpret_attempts < ? ORDER BY received_at ASC LIMIT ?`).all(userId, MAX_INTERPRET_ATTEMPTS, INTERPRET_CAP) as Unlinked[];
   const missing = rows.filter(r => r.mailbox && r.uid !== null && !cached.has(bodyKey({ mailbox: r.mailbox, uid: r.uid })))
     .map(r => ({ mailbox: r.mailbox!, uidValidity: r.uid_validity ?? '', uid: r.uid! }));
@@ -159,11 +159,11 @@ async function interpretUnlinked(db: DatabaseSync, userId: string, ai: { interpr
     let interp: MailInterpretation;
     // 저장된 분류는 이전 해석 결과일 수 있어 규칙 판정을 본문으로 다시 한다.
     const rule = classifyMail({ fromAddress: body.fromAddress, subject: row.subject, text: body.text, links: body.links })?.status ?? null;
+    const hint = platformOf(body.fromAddress) ? subjectHint(row.subject) : null;
     try {
       // 추천 공고·하단 안내 영역은 AI에 넘기지 않는다(그 안의 회사를 지원으로 오인).
       interp = await ai.interpret({ subject: row.subject, senderDomain: body.fromAddress.split('@')[1] ?? '', ruleStatus: rule ?? row.classification, body: mainBody(body.text) });
       // 플랫폼 알림 제목에서 회사(·직무)를 읽을 수 있으면 AI 값보다 우선한다. 회사·직무가 모두 제목에 있으면 확신으로 본다.
-      const hint = platformOf(body.fromAddress) ? subjectHint(row.subject) : null;
       interp = { ...interp, status: mergeMailStatus(rule, interp.status),
         ...(hint ? { company: hint.company, roleTitle: hint.roleTitle ?? interp.roleTitle, ...(hint.roleTitle ? { confidence: 'high' as const } : {}) } : {}) };
     } catch (error) {
@@ -174,8 +174,14 @@ async function interpretUnlinked(db: DatabaseSync, userId: string, ai: { interpr
       // 잘못된 출력·응답 시간 초과는 그 메일만의 문제일 수 있어 시도 횟수를 쓰고 다음 메일로 넘어간다(3회면 더 해석하지 않음).
       // 키·잔액·연결 같은 일시 실패는 남은 메일도 실패하므로 멈추고 다음 실행에서 다시 해석한다.
       if (code !== 'ai_invalid_output' && code !== 'ai_timeout') break;
-      db.prepare('UPDATE mail_messages SET interpret_attempts = interpret_attempts + 1 WHERE id = ? AND user_id = ?').run(row.id, userId);
-      continue;
+      // 한도에 이르면 대기열에 남겨 두지 않는다(2026-11-17 실제: 시간 초과 3번으로 열람 메일이 연결 불명에 멈춤).
+      // 플랫폼 알림 제목에서 회사를 읽을 수 있으면 AI 없이 제목과 규칙 상태로 반영하고, 아니면 확인 요청으로 넘긴다.
+      if (!hint) { unreadable(db, userId, row); continue; }
+      if (row.interpret_attempts + 1 < MAX_INTERPRET_ATTEMPTS) {
+        db.prepare('UPDATE mail_messages SET interpret_attempts = interpret_attempts + 1 WHERE id = ? AND user_id = ?').run(row.id, userId);
+        continue;
+      }
+      interp = { isRecruiting: true, company: hint.company, roleTitle: hint.roleTitle, status: mergeMailStatus(rule, '모호'), confidence: hint.roleTitle ? 'high' : 'low', evidence: '' };
     }
     const outcome = tx(db, () => {
       // 해석 중 연결 해제·계정 삭제·이미 처리됐으면 반영하지 않는다.
