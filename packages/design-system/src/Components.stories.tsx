@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { BriefcaseBusiness, Check, Inbox, LogOut, Mail, Pencil, RefreshCw, Settings, Star, Trash2 } from 'lucide-react';
-import { AppShell, Banner, Button, buttonClass, Checkbox, CheckChip, ClassLabel, DueDate, Field, FileInput, GoogleMark, Logo, LogoMark, Input, Lane, NavItem, OptionChip, PageHeader, Radio, Rail, Row, RowList, RowTrigger, Segmented, Select, Sheet, Skeleton, StatePanel, StatusBar, Tag, Textarea, TabPanel, Tabs, Toast, Toggle, Menu, MenuItem, MenuSeparator, useConfirm, type Classification } from './index.js';
+import { BriefcaseBusiness, Check, Inbox, Mail, RefreshCw, Settings, Star } from 'lucide-react';
+import { AppShell, Button, buttonClass, Checkbox, CheckChip, ClassLabel, DueDate, Field, FileInput, GoogleMark, Logo, LogoMark, Input, Lane, NavItem, OptionChip, PageHeader, Radio, Rail, Row, RowList, RowTrigger, Segmented, Select, Sheet, Skeleton, StatePanel, StatusBar, Tag, Textarea, Toast, Toggle, type Classification } from './index.js';
 
 // 모든 공고·회사는 예시 데이터다.
 const meta = { title: '공통/화면 부품', parameters: { layout: 'fullscreen' } } satisfies Meta;
@@ -135,56 +135,4 @@ export const Shell: Story = {
       </div></div>
     </AppShell>;
   },
-};
-
-// 구역 단위 알림. destructive만 role=alert로 바로 읽힌다. 입력 옆 짧은 오류는 Field error를 쓴다.
-export const Banners: Story = {
-  render: () => <div className="grid max-w-xl gap-3 p-6">
-    <Banner title="새 공고 12건을 가져왔어요">다음 갱신은 오늘 밤 9시 이후예요.</Banner>
-    <Banner tone="success">메일 연결을 확인했어요.</Banner>
-    <Banner tone="warning" title="이력서가 없어요" action={<Button size="sm" variant="secondary">올리기</Button>}>이력서를 올리면 추천 근거가 정확해져요.</Banner>
-    <Banner tone="destructive" title="프로필을 불러오지 못했어요" onDismiss={() => undefined}>잠시 뒤 다시 시도해 주세요.</Banner>
-  </div>,
-};
-
-// 한 번에 한 구역만 보이는 전환. 화살표·Home·End로 옮긴다. 세로형은 설정 창 구역.
-export const TabsStory: Story = {
-  name: 'Tabs',
-  render: function Render() {
-    const [h, setH] = useState<'추천' | '지원' | '검토'>('추천');
-    const [v, setV] = useState<'일반' | '서류' | '계정'>('일반');
-    const opts = <const T extends string>(xs: readonly T[]) => xs.map(x => ({ value: x, label: x }));
-    return <div className="grid gap-8 p-6">
-      <div><Tabs id="story-h" label="가로 탭" options={opts(['추천', '지원', '검토'])} value={h} onChange={setH} /><TabPanel id="story-h" value={h} className="p-4 text-body-sm">{h} 내용</TabPanel></div>
-      <div className="grid grid-cols-[12rem_1fr] gap-6"><Tabs id="story-v" label="세로 탭" orientation="vertical" options={opts(['일반', '서류', '계정'])} value={v} onChange={setV} /><TabPanel id="story-v" value={v} className="text-body-sm">{v} 구역</TabPanel></div>
-    </div>;
-  },
-};
-
-// 되돌릴 수 없는 동작의 확인. 취소에 먼저 초점이 가고 Esc로 닫힌다. 바깥을 눌러도 닫히지 않는다.
-export const Confirm: Story = {
-  render: function Render() {
-    const [confirm, dialog] = useConfirm();
-    const [last, setLast] = useState('');
-    return <div className="flex items-center gap-3 p-6">
-      <Button variant="danger" onClick={async () => setLast(await confirm({ title: '이 지원 건을 삭제할까요?', description: '지원 건과 변경 이력을 함께 지워요. 되돌릴 수 없어요.', confirmLabel: '삭제', tone: 'destructive' }) ? '삭제함' : '취소함')}>삭제</Button>
-      <Button variant="secondary" onClick={async () => setLast(await confirm({ title: '설정을 초기화할까요?', confirmLabel: '초기화' }) ? '초기화함' : '취소함')}>초기화</Button>
-      <span className="text-body-sm text-muted-foreground" role="status">{last}</span>
-      {dialog}
-    </div>;
-  },
-};
-
-// 버튼으로 여는 동작 목록. popover라 바깥 클릭·Esc로 닫히고, 열리면 첫 항목에 초점이 간다.
-export const MenuStory: Story = {
-  name: 'Menu',
-  render: () => <div className="p-6">
-    <Button variant="secondary" popoverTarget="story-menu" aria-haspopup="menu">더 보기</Button>
-    <Menu id="story-menu" label="지원 건 동작" className="mt-1">
-      <MenuItem icon={Pencil}>수정</MenuItem>
-      <MenuItem icon={LogOut}>보관</MenuItem>
-      <MenuSeparator />
-      <MenuItem icon={Trash2} danger>삭제</MenuItem>
-    </Menu>
-  </div>,
 };

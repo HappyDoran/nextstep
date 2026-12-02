@@ -74,9 +74,13 @@ export function useConfirm() {
 export const menuItemClass = (danger = false) => join('flex h-control w-full cursor-pointer items-center gap-2.5 rounded-control px-3 text-left text-body-sm no-underline hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50', danger ? 'text-destructive' : 'text-foreground', focus);
 /**
  * 동작 모음(계정·더보기). 네이티브 popover라 바깥 누르기·Esc로 닫힌다. 여는 버튼에 popoverTarget={id}와 aria-haspopup="menu"를 준다.
- * 열리면 첫 항목에 포커스, 위아래 화살표·Home·End로 옮긴다. 위치는 className으로 준다(예: fixed bottom-12 left-…).
+ * 열리면 첫 항목에 포커스, 위아래 화살표·Home·End로 옮긴다.
+ * 위치: 여는 버튼(popovertarget의 암묵 앵커) 아래에 왼쪽을 맞춰 붙고, 자리가 없으면 위·반대쪽으로 뒤집힌다(CSS anchor positioning).
+ * side="beside"는 버튼 오른쪽에 붙어 위로 펼친다(아래쪽 끝의 계정 메뉴 등).
+ * ponytail: anchor positioning이 없는 브라우저(현재 Firefox)에서는 화면 가운데에 뜬다 — 필요해지면 JS 위치 계산을 더한다.
  */
-export function Menu({ id, label, className, children }: PropsWithChildren<{ id: string; label: string; className?: string }>) {
+const menuSide = { below: 'mt-1 [position-area:bottom_span-right]', beside: 'ml-2 [position-area:right_span-top]' } as const;
+export function Menu({ id, label, side = 'below', className, children }: PropsWithChildren<{ id: string; label: string; side?: keyof typeof menuSide; className?: string }>) {
   const ref = useRef<HTMLDivElement>(null);
   const items = () => [...(ref.current?.querySelectorAll<HTMLElement>('[role=menuitem]:not([disabled])') ?? [])];
   const onToggle = (event: SyntheticEvent) => { if ((event.nativeEvent as ToggleEvent).newState === 'open') items()[0]?.focus(); };
@@ -89,7 +93,7 @@ export function Menu({ id, label, className, children }: PropsWithChildren<{ id:
     list[(to + list.length) % list.length]?.focus();
   };
   return <div ref={ref} id={id} popover="auto" role="menu" aria-label={label} onToggle={onToggle} onKeyDown={onKeyDown}
-    className={join('m-0 w-64 rounded-surface border border-border bg-popover p-1.5 text-popover-foreground shadow-lg [&:popover-open]:animate-pop motion-reduce:[&:popover-open]:animate-fade', className)}>{children}</div>;
+    className={join('m-0 w-64 [position-try-fallbacks:flip-block,flip-inline] rounded-surface border border-border bg-popover p-1.5 text-popover-foreground shadow-lg [&:popover-open]:animate-pop motion-reduce:[&:popover-open]:animate-fade', menuSide[side], className)}>{children}</div>;
 }
 export function MenuItem({ icon: Icon, danger = false, className, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { icon?: LucideIcon; danger?: boolean }) {
   return <button type="button" role="menuitem" {...props} className={join(menuItemClass(danger), className)}>

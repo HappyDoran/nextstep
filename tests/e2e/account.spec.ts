@@ -39,8 +39,13 @@ test('미등록 구글 계정은 코드 입력 화면에서 이어지고, 받은
   // 가입한 뒤에는 코드 없이 같은 구글 계정으로 로그인한다. 왼쪽 메뉴의 계정 메뉴로도 로그아웃한다.
   await googleLogin(page, email);
   await expect(page).toHaveTitle(/지원 현황 · NextStep/);
-  await page.getByRole('button', { name: `계정 메뉴 (${email})` }).click();
-  await page.getByRole('menu', { name: '계정' }).getByRole('menuitem', { name: '로그아웃' }).click();
+  const trigger = page.getByRole('button', { name: `계정 메뉴 (${email})` });
+  await trigger.click();
+  // 계정 메뉴는 버튼 오른쪽에 붙어 위로 펼쳐지고 화면 안에 있다(CSS anchor positioning).
+  const menu = page.getByRole('menu', { name: '계정' });
+  const [at, box, viewport] = [await trigger.boundingBox(), await menu.boundingBox(), page.viewportSize()];
+  expect(box && at && viewport && box.x >= at.x + at.width && box.y >= 0 && box.y + box.height <= viewport.height + 1 && Math.abs(box.y + box.height - (at.y + at.height)) < 2).toBe(true);
+  await menu.getByRole('menuitem', { name: '로그아웃' }).click();
   await expect(page.getByRole('link', { name: 'Google로 계속하기' })).toBeVisible();
   await googleLogin(page, email);
   await page.goto('/settings');

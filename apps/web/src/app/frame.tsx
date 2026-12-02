@@ -145,7 +145,7 @@ function AccountMenu({ me }: { me: Me }) {
   const hide = () => document.getElementById('account-menu')?.hidePopover();
   return <>
     <button type="button" popoverTarget="account-menu" aria-haspopup="menu" aria-label={`계정 메뉴 (${me.email})`} className="grid size-9 cursor-pointer place-items-center rounded-full bg-secondary text-body-sm font-bold uppercase text-secondary-foreground focus-visible:outline focus-visible:outline-focus focus-visible:outline-ring focus-visible:outline-offset-focus">{me.email[0]}</button>
-    <Menu id="account-menu" label="계정" className="fixed inset-auto bottom-12 left-[calc(var(--ds-rail-width)+0.5rem)] origin-bottom-left">
+    <Menu id="account-menu" label="계정" side="beside">
       <p className="truncate px-3 pb-2 pt-1.5 text-caption text-muted-foreground">{me.email}</p>
       <a role="menuitem" href="#settings" onClick={hide} className={menuItemClass()}><Settings className="size-icon-base shrink-0 stroke-icon" aria-hidden="true" focusable="false" />설정</a>
       <MenuSeparator />

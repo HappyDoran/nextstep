@@ -4,7 +4,7 @@ NextStep의 브랜드 색상은 인디고이며 기본색은 #4F46E5로 선택�
 
 ## 값과 사용처
 
-디자인 기초는 공통 디자인 시스템(`~/Personal/common-design-system`)의 **코어**를 받아 쓰고, NextStep 전용 값·부품만 이 패키지가 소유한다(2026-12-02, 코어 1.0.0).
+디자인 기초는 공통 디자인 시스템(`~/Personal/common-design-system`)의 **코어**를 받아 쓰고, NextStep 전용 값·부품만 이 패키지가 소유한다(2026-12-02부터, 받은 버전은 `src/core/manifest.json`).
 
 - `src/core/`: 공통 코어 복사본(원시·의미 토큰, 터치 밀도, Tailwind preset, 공통 컴포넌트, 검사기 `check.mjs`, 버전·해시 `manifest.json`). **이 폴더는 고치지 않는다.** 공통 저장소에서 고치고 `node ds.mjs sync nextstep`으로 받는다. 직접 고치면 토큰 테스트가 실패한다. 버전별 변경과 반영 시 할 일은 공통 저장소 CHANGELOG.md가 소유한다.
 - `src/tokens.css`: NextStep 값. 브랜드(인디고) `--ds-palette-brand-*` 단계, 앱 틀 치수(`rail-width`·`header-height`·`statusbar-height`), 추천 분류 색 별칭. 공통 토큰은 brand 단계 외에는 덮어쓰지 않고, 새 역할은 새 이름으로 더한다.
@@ -51,7 +51,7 @@ spring 설계값과 애니메이션 라이브러리는 제스처 동작을 구�
 
 - 입력: `Button`(primary·secondary·quiet·danger·destructive, md·sm, `loading`은 누를 수 없게 하고 회전 아이콘을 붙이며 흐리게 하지 않음. danger는 목록 안 글자형 삭제, destructive는 확인 창의 되돌릴 수 없는 동작), `Field`(라벨·도움말·오류)와 `Input`·`Select`·`Textarea`, `Toggle`(스위치), `Checkbox`·`Radio`(네이티브 입력+라벨, 오류는 `aria-invalid`), `OptionChip`(여러 개 고르기, 버튼)·`CheckChip`(같은 모양의 체크박스 칩, 폼 안), `Segmented`(하나 고르기, 같은 내용의 보기 전환), `Tabs`·`TabPanel`(한 번에 한 구역만 보이는 전환, 가로 밑줄형·세로형, 화살표·Home·End), `FileInput`(끌어다 놓기·눌러 고르기, 처리 중·비활성·오류), `Combobox`(입력하며 목록에서 고르기, datalist)·`DateInput`(date 입력)·`Slider`(range 입력) — 코어 1.0.0에서 추가, NextStep 화면에서는 아직 쓰지 않음. 화면에서 `<input type="checkbox|radio|file">`를 직접 꾸미지 않는다.
 - 표시: `Tag`·`ClassLabel`(분류는 색과 글자를 함께), `Lane`(마감·상태 묶음, 접기), `RowList`·`Row`·`RowTrigger`(카드 줄), `DueDate`(D-day, 3일 이하 강조), `StatePanel`(빈 상태·오류, 조건에 맞는 결과가 없을 때 포함), `Loading`·`Skeleton`, `Toast`(잠깐 알리고 사라짐), `Banner`(info·success·warning·destructive, 구역 단위로 남아 있는 알림. 구역을 불러오지 못한 오류는 Banner, 입력·동작 바로 옆 짧은 오류는 글자).
-- 창: `Sheet`. 네이티브 `<dialog>`의 `showModal`로 포커스 가두기·Esc·바깥 비활성을 처리하며 주된 행동은 `footer`에 둔다. `ConfirmDialog`·`useConfirm`(되돌릴 수 없거나 큰 변경의 확인, `window.confirm` 대신. alertdialog, 취소에 먼저 초점, Esc로 취소, 바깥을 눌러도 닫히지 않음). `Menu`·`MenuItem`·`MenuSeparator`(버튼으로 여는 동작 목록, 네이티브 popover, 바깥 클릭·Esc로 닫힘, 위아래 화살표. 링크 항목은 `menuItemClass`).
+- 창: `Sheet`. 네이티브 `<dialog>`의 `showModal`로 포커스 가두기·Esc·바깥 비활성을 처리하며 주된 행동은 `footer`에 둔다. `ConfirmDialog`·`useConfirm`(되돌릴 수 없거나 큰 변경의 확인, `window.confirm` 대신. alertdialog, 취소에 먼저 초점, Esc로 취소, 바깥을 눌러도 닫히지 않음). `Menu`·`MenuItem`·`MenuSeparator`(버튼으로 여는 동작 목록, 네이티브 popover, 바깥 클릭·Esc로 닫힘, 위아래 화살표. 여는 버튼 아래에 붙고 `side="beside"`는 오른쪽에서 위로 펼침(계정 메뉴). 링크 항목은 `menuItemClass`). 공통 부품의 Storybook 예시는 `공통 코어/컴포넌트`(코어가 함께 줌).
 - 틀: `AppShell`, `Rail`·`NavItem`(Next.js `Link`를 `link`로 넘김), `PageHeader`, `StatusBar`.
 
 줄 전체를 누르게 할 때 버튼 안에 다른 조작을 넣지 않는다. `RowTrigger`가 줄을 덮고, 줄 안의 선택칸 등은 `relative z-10`으로 그 위에 둔다.

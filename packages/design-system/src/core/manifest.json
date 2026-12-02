@@ -1,13 +1,14 @@
 {
   "name": "common-design-system",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "files": {
+    "Core.stories.tsx": "ddd7ca901911b3b38e09f894e8949661006643d7127c972173845606b359b59e",
     "check.mjs": "d6395dd4bf119bb93d9a3b3152cd40e27b9c8c54be1f82f91a8550c9f4e79323",
     "controls.tsx": "4b9c9dc7628b2f0a44cd03c9d2793ed37a444cad7c2ab04d87300a76b2790ee8",
     "display.tsx": "7b644d1a1a94e7c9bc246d17f846b2ad8622240ed2767676430863a2e14443bb",
     "index.ts": "90389e9ac10d4624906f0efd037e0faa44968339b17c0b0be165de4d0c1ff26b",
     "mobile.css": "91ae4c483481f15880e99252ad40711b911878b54ff59e7c8a97ced297d5359c",
-    "overlay.tsx": "7f1e450f28f894c11e8732071a51c97eac7724f4b3b25cc613e3ab2624ad1c79",
+    "overlay.tsx": "c916c8c3fed9f7247a9684422608bf63a3c23f3ed58ad9ca95445ecf418c727a",
     "primitives.css": "1505972f7d165ce9222ad42f876ee3f348603901cd622a746a925fd667edb540",
     "tailwind-preset.ts": "4d5b376b5179243f00c78fa09b4e996b0b1843be329f3b923e0bc967beb6e1e2",
     "tokens.css": "4855a88eb6141f373782f75620275de05e5b1675c0508db64db08d9893afa151"
