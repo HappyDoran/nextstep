@@ -213,3 +213,46 @@ test('Codex·Claude 둘 다 켜져 있으면 같은 공고를 경로마다 분�
     assert.equal((await s.api(a, 'POST', '/ai/tasks/claim', { provider: 'claude' })).json().kind, null);
   } finally { await s.done(); }
 });
+
+test('운영자 계정은 그날 첫 갱신 뒤 학습용 공고를 따로 모아 경로마다 일로 올리고, 결과는 표본에만 남는다', async () => {
+  const { collectTraining } = await import('../dist/recommend/training.js');
+  const s = await setup();
+  process.env.NEXTSTEP_TRAINING_EMAIL = 'Op@example.com';
+  try {
+    const op = await s.signup('op@example.com');
+    const other = await s.signup('b@example.com');
+    await s.runner(op, true, { installed: true, loggedIn: true, version: '2.1' });
+    await s.runner(other);
+    const asked = [];
+    const collect = Object.fromEntries(['saramin', 'jobkorea', 'wanted', 'jumpit'].map(src => [src, async (family, n, profile, skip) => {
+      asked.push(`${src}:${family}`);
+      assert.equal(profile.jobFamilies.length, 6); // 개인 프로필이 아니라 여섯 직무 전부
+      const ps = [posting(src, `${family}-1`, `${family} 공고`), posting(src, 'seen', '이미 있는 공고')];
+      return { postings: ps.filter(p => !skip(p.sourceId)), failures: [] };
+    }]));
+    const db = openDatabase(s.path);
+    try {
+      const opId = db.prepare("SELECT id FROM users WHERE email = 'op@example.com'").get().id;
+      const otherId = db.prepare("SELECT id FROM users WHERE email = 'b@example.com'").get().id;
+      db.prepare("INSERT INTO ai_samples (user_id, posting_id, version, input, created_at, updated_at) VALUES (?, 'train:saramin:seen', 'v', '{}', '2026-12-01', '2026-12-01')").run(opId);
+      assert.equal(await collectTraining(db, collect, otherId), 0);
+      const n = await collectTraining(db, collect, opId);
+      assert.ok(n > 0 && n <= 140);
+      assert.equal(asked.filter(a => a.startsWith('jumpit:')).length, 4); // 점핏은 개발 직무(넷)만
+      const tasks = db.prepare("SELECT provider, count(*) n FROM ai_tasks WHERE user_id = ? AND ref LIKE 'train:%' GROUP BY provider ORDER BY provider").all(opId).map(r => [r.provider, r.n]);
+      assert.deepEqual(tasks, [['claude', n], ['codex', n]]);
+      assert.equal(db.prepare("SELECT count(*) n FROM ai_tasks WHERE ref = 'train:saramin:seen'").get().n, 0);
+      // 같은 날 두 번째 갱신은 모으지 않는다.
+      assert.equal(await collectTraining(db, collect, opId), 0);
+    } finally { db.close(); }
+    // 실행기가 분석하면 표본에 남고 추천 목록에는 나오지 않는다.
+    await drain(s, op, output);
+    const db2 = openDatabase(s.path);
+    try {
+      const samples = db2.prepare("SELECT count(*) n FROM ai_samples WHERE posting_id LIKE 'train:%' AND codex IS NOT NULL").get().n;
+      assert.ok(samples >= 10);
+      assert.equal(db2.prepare("SELECT count(*) n FROM postings WHERE source_id LIKE '%-1'").get().n, 0);
+    } finally { db2.close(); }
+    assert.equal((await s.api(op, 'GET', '/recommendations')).json().items.length, 0);
+  } finally { delete process.env.NEXTSTEP_TRAINING_EMAIL; await s.done(); }
+});

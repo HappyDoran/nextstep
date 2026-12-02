@@ -144,6 +144,8 @@ export function hintsFrom(rows: { title: string; out: Requirements }[], title: s
 /** 공고 조건 저장(로컬·내 AI 공용). 어느 경로로 만들었는지 함께 남긴다. 현재 지시문의 더 믿는 경로 결과가 이미 있으면 덮지 않는다(저장했으면 true). */
 export function saveRequirements(db: DatabaseSync, userId: string, postingId: string, req: Requirements, provider: string) {
   const row = db.prepare('SELECT requirements FROM postings WHERE id = ? AND owner_user_id = ?').get(postingId, userId) as { requirements: string | null } | undefined;
+  // 학습용 공고(train:…)처럼 postings에 없는 대상은 표본만 남기고 판정할 것이 없다.
+  if (!row) return false;
   const current = parse<{ version?: string; provider?: string }>(row?.requirements);
   if (current?.version === REQUIREMENTS_PROMPT_VERSION && rank(current.provider) > rank(provider)) return false;
   db.prepare('UPDATE postings SET requirements = ? WHERE id = ? AND owner_user_id = ?').run(JSON.stringify({ version: REQUIREMENTS_PROMPT_VERSION, provider, ...req }), postingId, userId);

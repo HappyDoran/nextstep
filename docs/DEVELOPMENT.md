@@ -102,6 +102,7 @@ Mac Ollama(`ollama serve`)에 `qwen3:1.7b`가 있어야 하고, `ssh doran-serve
 | NEXTSTEP_OLLAMA_URL·NEXTSTEP_OLLAMA_MODEL | 서버·평가·검증 명령 | 로컬 Ollama 주소 http://127.0.0.1:11434, 모델 qwen3:1.7b |
 | NEXTSTEP_AI_FAKE·NEXTSTEP_AI_CACHE_DIR | 서버(개발용, 운영에서 켜지 않음) | 개발 시간 절감. `NEXTSTEP_AI_FAKE=1`은 로컬 AI 대신 스키마에 맞는 고정 응답(화면·흐름 개발), `NEXTSTEP_AI_CACHE_DIR`(예: `.data/ai-cache`)은 같은 모델·지시·입력의 응답을 파일(0600)로 재사용. 판정은 규칙이라 상한이 없다. 캐시에는 추출 결과(회사명 등)가 남으므로 개발 중에만 쓰고 필요 없으면 폴더를 지운다 |
 | NEXTSTEP_SCHEDULE_HOUR | 서버 | 21. 한국 시간 기준 예약 실행 시작 시각(0~23) |
+| NEXTSTEP_TRAINING_EMAIL | 서버 | 없음. 학습용 공고를 모아 그 계정 실행기에 분석을 맡길 운영자 계정 이메일(하루 한 번, 경로마다 140건). 없으면 모으지 않음 |
 | NEXTSTEP_SECRET_KEY | 서버 | 선택. base64 32바이트 연결 비밀정보 암호화 키. 없으면 DB 옆 `secret.key`를 만들어 씀 |
 | NAVER_IMAP_USER·NAVER_IMAP_PASSWORD | `verify:naver` | 동의한 계정의 주소·앱 비밀번호. 실행 셸에서만 지정하고 파일·로그에 남기지 않음 |
 
