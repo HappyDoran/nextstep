@@ -19,7 +19,6 @@ last_verified: 2026-12-02
 ### 0. 먼저 (2026-12-02 정리)
 
 1. 홈서버에 닿는 Mac(Tailscale·`~/.ssh/config`의 `doran-server`)에서 `git pull` 후 `sh scripts/after-push.sh`: CI 통과 확인 → 배포 → 서버 커밋·서비스·health 확인. 끝나면 화면에서 설정 > 일반의 웹 버전과 계정 메뉴 위치를 보고, 이 문서의 배포 상태를 고친다. (지금 개발 Mac은 Tailscale·`doran-server` 설정이 없어 배포할 수 없다.)
-2. 공통 Figma 파일(Common Design System)에서 플러그인을 다시 실행해 옛 스타일(h1·body·shadow-sm 등)을 지운다(공통 저장소 830701b). 실행 뒤 Text styles에 `type`, Effect styles에 `shadow` 폴더만 남았는지 본다.
 
 ### A. 사용자가 직접 확인 (화면·실제 계정이 필요)
 
