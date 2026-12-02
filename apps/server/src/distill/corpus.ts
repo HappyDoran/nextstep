@@ -108,6 +108,10 @@ const DAILY_CALLS = 14;
 async function daily() {
   // 01:00을 하루의 시작으로 본다(예약 01:55보다 앞, 이 Mac 시각). 깨어날 때·로그인할 때 다시 불려도 그 하루에 한 번만 돈다.
   const day = new Date(Date.now() - 3_600_000).toLocaleDateString('sv-SE');
+  // 학습용 공고 수집·분석은 홈서버 21시 갱신 + 데스크톱 실행기로 옮겼다(사용자 결정 2026-12-02, 5130f5a, 12-03 21시 첫 수집).
+  // 같은 날 사용량을 두 번 쓰지 않게 12-04부터 멈춘다. 01:55 예약은 이어서 학습 확인만 한다.
+  // ponytail: 날짜 하나로 멈춤, 홈서버 표본이 쌓이면 collect·label·daily를 지우고 readCorpus 합치기만 남긴다.
+  if (day >= '2026-12-04') return log('학습용 공고는 홈서버가 모으고 분석함(12-04부터), 건너뜀');
   const state = read<string>('daily.json');
   if (state.day === day) return log(`오늘(${day}) 이미 실행해 건너뜀`);
   write('daily.json', { day });
