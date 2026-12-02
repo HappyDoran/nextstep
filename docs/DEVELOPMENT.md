@@ -32,7 +32,8 @@ mise exec -- pnpm dev
 상시 운영은 홈서버(`doran-server`)에서 한다(2026-11-20부터). 접속 주소는 `https://doran-server.tail70f0b3.ts.net`(Tailscale 사설망 HTTPS, `tailscale serve`가 127.0.0.1:3100으로 전달)이고, API·웹은 systemd 서비스 `nextstep-api`·`nextstep-web`(재부팅 후 자동 시작, 종료되면 재시작)로 `/srv/nextstep/app`에서 실행된다. 환경 변수는 `/srv/nextstep/nextstep.env`(0600), DB·`files/`·`secret.key`는 `/srv/nextstep/data/`에 있다. 로그는 서버에서 `journalctl -u nextstep-api`. 코드를 원격 저장소에 올린 뒤 Mac에서 배포한다.
 
 ```sh
-sh scripts/home-deploy.sh   # 받기·설치·서버/웹 빌드·서비스 재시작
+sh scripts/after-push.sh   # 푸시 뒤 한 번에: 이 커밋 CI 통과 확인 → home-deploy → 서버 커밋·서비스·health 확인
+sh scripts/home-deploy.sh  # 배포만: 받기·설치·서버/웹 빌드·서비스 재시작
 ```
 
 홈서버를 쓸 수 없을 때만 Mac에서 launchd로 띄운다(`pnpm build` 후 `sh scripts/mac-service.sh install`, `restart`·`uninstall`, 로그 `~/Library/Logs/nextstep/`). 홈서버와 동시에 켜면 예약 처리가 두 곳에서 돌므로 함께 쓰지 않는다.

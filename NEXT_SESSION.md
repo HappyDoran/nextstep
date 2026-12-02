@@ -1,7 +1,7 @@
 ---
 title: 다음 세션 할 일
 kind: handoff
-last_verified: 2026-12-01
+last_verified: 2026-12-02
 ---
 
 # 다음 세션 할 일
@@ -14,7 +14,12 @@ last_verified: 2026-12-01
 
 ## 남은 일 (2026-12-01 정리)
 
-배포 상태: 홈서버는 커밋 69e00fb(2026-12-02, 입력 컨트롤 공통 컴포넌트 이전까지, DB 버전 25, 지원 건 303 유지)이다. 규칙 rules-2026-12-01은 12-01 21시 갱신에서 전체 재판정을 확인했다. 그 뒤 커밋은 Mac 학습 작업(`distill/`·예약 스크립트)뿐이라 다시 배포할 것이 없다. 홈서버 공고 분석 모델은 첫 학습 모델 `nextstep-posting`(12-01 09:15 교체). 데스크톱 앱은 f153f32 이후 바뀐 코드가 없어 그때 빌드한 것을 그대로 쓴다(실행기가 Codex 0.172.0·Claude Code 2.1.332 로그인 상태를 보고). Windows 압축 파일은 `apps/desktop/release/NextStep-win-x64.zip`(실행 확인은 Windows 필요, Claude 경로는 Windows에서 아직 쓰지 않음). Mac 예약은 launchd `com.nextstep.distill-corpus` 하나다(매일 01:55, `caffeinate -i`): 학습용 공고 모으기·분석 뒤 매주 로컬 모델 학습 확인(6일마다, 08시 이후면 건너뜀). 사용자 결정 2026-12-01, 12-02에 01:55 깨우기 뒤 다시 잠들어 02:00·03:00 예약을 놓쳐 하나로 합침(d90f6f3). Mac 깨우기 `sudo pmset repeat wakeorpoweron MTWRFSU 01:55:00`은 사용자가 실행한다(전원 연결 필요).
+배포 상태: 홈서버는 커밋 69e00fb(2026-12-02, 입력 컨트롤 공통 컴포넌트 이전까지, DB 버전 25, 지원 건 303 유지)이다. **그 뒤 디자인 기초를 공통 코어 1.1.1로 옮긴 웹 변경(fbe4d6f~)이 배포되지 않았다** → 아래 0-1. 규칙 rules-2026-12-01은 12-01 21시 갱신에서 전체 재판정을 확인했다. 홈서버 공고 분석 모델은 첫 학습 모델 `nextstep-posting`(12-01 09:15 교체). 데스크톱 앱은 f153f32 이후 바뀐 코드가 없어 그때 빌드한 것을 그대로 쓴다(실행기가 Codex 0.172.0·Claude Code 2.1.332 로그인 상태를 보고). Windows 압축 파일은 `apps/desktop/release/NextStep-win-x64.zip`(실행 확인은 Windows 필요, Claude 경로는 Windows에서 아직 쓰지 않음). Mac 예약은 launchd `com.nextstep.distill-corpus` 하나다(매일 01:55, `caffeinate -i`): 학습용 공고 모으기·분석 뒤 매주 로컬 모델 학습 확인(6일마다, 08시 이후면 건너뜀). 사용자 결정 2026-12-01, 12-02에 01:55 깨우기 뒤 다시 잠들어 02:00·03:00 예약을 놓쳐 하나로 합침(d90f6f3). Mac 깨우기 `sudo pmset repeat wakeorpoweron MTWRFSU 01:55:00`은 사용자가 실행한다(전원 연결 필요).
+
+### 0. 먼저 (2026-12-02 정리)
+
+1. 홈서버에 닿는 Mac(Tailscale·`~/.ssh/config`의 `doran-server`)에서 `git pull` 후 `sh scripts/after-push.sh`: CI 통과 확인 → 배포 → 서버 커밋·서비스·health 확인. 끝나면 화면에서 설정 > 일반의 웹 버전과 계정 메뉴 위치를 보고, 이 문서의 배포 상태를 고친다. (지금 개발 Mac은 Tailscale·`doran-server` 설정이 없어 배포할 수 없다.)
+2. 공통 Figma 파일(Common Design System)에서 플러그인을 다시 실행해 옛 스타일(h1·body·shadow-sm 등)을 지운다(공통 저장소 830701b). 실행 뒤 Text styles에 `type`, Effect styles에 `shadow` 폴더만 남았는지 본다.
 
 ### A. 사용자가 직접 확인 (화면·실제 계정이 필요)
 
