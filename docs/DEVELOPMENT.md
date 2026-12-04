@@ -1,7 +1,7 @@
 ---
 title: 개발 가이드
 kind: guide
-last_verified: 2026-12-02
+last_verified: 2026-12-04
 ---
 
 # NextStep 개발 가이드
@@ -56,8 +56,7 @@ sh scripts/home-deploy.sh  # 배포만: 받기·설치·서버/웹 빌드·서�
 | `pnpm --filter @nextstep/server invite` | 운영자용 초대 코드 발급(누구나 한 번 쓰는 코드, 14일 유효). 서버와 같은 DB에 코드 해시만 저장하고 코드는 이 출력에서만 보임. 보통은 미등록 계정이 구글 로그인하면 그 계정 전용 코드가 Discord로 오므로 이 명령은 예비용 |
 | `EVAL_PROVIDER=local\|codex\|claude pnpm --filter @nextstep/server eval:extract` | 실제 공고 평가 세트(커밋하지 않는 `apps/server/.data/eval/postings.json`)로 공고 직무 분류 정확도를 경로별(로컬 Ollama / 이 기기 Codex / 이 기기 Claude)로 재고, 제목 보정 전후를 비교. 결과 전체는 `result-<경로>.json`. 정답은 저장된 Codex·Claude 결과가 직무를 같게 본 공고만 쓰므로 codex·claude를 먼저 돌린다 |
 | `pnpm distill [--scheduled\|--force\|--no-deploy\|--from-eval]` | 로컬 공고 모델 학습(운영자 Mac 전용): 홈서버 학습 표본을 읽기 전용으로 받아 Codex·Claude가 직무를 같게 본 공고로 Qwen3 1.7B를 학습·평가하고, 지금 모델보다 나으면 홈서버 `nextstep-posting`으로 바꾼 뒤 Discord로 알림. 자료가 모자라면 건너뜀. `--from-eval`은 평가 세트로 파이프라인 시험(홈서버에 올리지 않고 state.json·runs/·Discord에 남기지 않음). 준비는 아래 '로컬 모델 학습' |
-| `pnpm distill:corpus collect [--per N]\|label codex\|claude [--calls N]\|status\|daily` | 학습 표본 늘리기(운영자 Mac 전용): `collect`는 기존 수집기(네 출처·여섯 직무)로 공개 공고를 모으고, `label`은 이 Mac의 Codex·Claude로 10건 묶음 분석해 `apps/server/.data/distill/corpus/`에 공고별 저장(같은 공고 재분석 없음, 한도 오류면 멈춤, 90일 지나면 삭제). `status`는 쌓인 양, `daily`는 하루 몫(140건 모으기·경로마다 14번 분석, 140건 이상 밀려 있으면 수집 건너뜀). 2026-12-04부터 `daily`는 "홈서버가 모음"으로 건너뛰고(학습용 공고는 홈서버·실행기로 옮김, `NEXTSTEP_TRAINING_EMAIL`), 01:55 예약은 학습 확인만 한다. `distill`이 홈서버 표본과 합쳐 학습 |
-| `sh scripts/distill-schedule.sh install\|uninstall\|status` | 이 Mac launchd에 예약 하나(`com.nextstep.distill-corpus`, 매일 01:55 = Mac 깨우는 시각, `caffeinate -i`)를 등록: `distill:corpus daily`(01:00 기준 하루 한 번, 기록 `apps/server/.data/distill/corpus.log`) 뒤 `distill --scheduled`(지난 실행 6일 뒤에만 학습, 08시 이후면 건너뜀, 기록 `distill.log`) |
+| `sh scripts/distill-schedule.sh install\|uninstall\|status` | 이 Mac launchd에 예약 하나(`com.nextstep.distill`, 매일 01:55 = Mac 깨우는 시각, 로그인 때는 돌지 않음)를 등록: 08시 전이면 `caffeinate -i`로 `distill --scheduled`(지난 실행 6일 뒤에만 학습, 기록 `apps/server/.data/distill/distill.log`). 학습용 공고 모으기·분석은 홈서버 갱신과 실행기가 하고(`NEXTSTEP_TRAINING_EMAIL`), `install`은 예전 예약 `com.nextstep.distill-corpus`를 지운다 |
 | `pnpm --filter @nextstep/server eval:recommend` | 정답 사례 57건(합성)의 공고 조건·지원자 사실을 로컬 AI로 추출하고 규칙으로 분류해 직무별 일치율·주입 사례·오판 근거를 출력(조정용 74건, `EVAL_SET=holdout`이면 검증용 20건) |
 | `pnpm --filter @nextstep/server verify:saramin` | 사람인 네 직무 공개 검색 목록 1회·상세 3건 조회(요청 간 2.5초). 원문 없이 추출 결과·본문 길이·실패 구분만 출력 |
 | `pnpm --filter @nextstep/server verify:wanted` | 원티드 네 직무 공개 목록·상세 각 3건 조회 |
