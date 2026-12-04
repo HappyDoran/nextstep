@@ -99,7 +99,7 @@ function exportSamples(): Sample[] {
   return [...byKey.values()];
 }
 
-/** 1-2. 이 Mac이 따로 모아 Codex·Claude로 분석한 공개 공고(corpus.ts). 홈서버 표본과 같은 공고(같은 키)는 홈서버 쪽을 쓴다. */
+/** 1-2. 이 Mac이 12-01~03에 따로 모아 Codex·Claude로 분석한 공개 공고(corpus.ts, 90일 만료까지). 홈서버 표본과 같은 공고(같은 키)는 홈서버 쪽을 쓴다. */
 function corpusSamples(): Sample[] {
   const { postings, codex, claude } = readCorpus();
   return Object.entries(postings).map(([key, p]) => ({ key, posting: { title: p.title, company: p.company, body: p.body }, codex: codex[key] ?? null, claude: claude[key] ?? null, local: null, localModel: null }));
