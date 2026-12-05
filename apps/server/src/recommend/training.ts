@@ -12,8 +12,17 @@ import type { PipelineDeps } from './pipeline.js';
 export const TRAINING_DAILY = 140;
 const PER_CELL = 7; // 직무·출처 22칸 × 7 ≈ 150건
 export const trainingRef = (source: string, id: string) => `train:${source}:${id}`;
+// 오늘 올렸는지는 첫 일을 올릴 때에야 보이므로, 모으는 중인 사용자를 막아 두 갱신이 겹쳐도 하루 몫을 두 번 모으지 않는다.
+// ponytail: 프로세스 안 잠금, 서버를 여러 프로세스로 띄우면 DB 표시로 바꾼다.
+const running = new Set<string>();
 
 export async function collectTraining(db: DatabaseSync, collect: PipelineDeps['collect'], userId: string, now = Date.now()) {
+  if (running.has(userId)) return 0;
+  running.add(userId);
+  try { return await collectOnce(db, collect, userId, now); } finally { running.delete(userId); }
+}
+
+async function collectOnce(db: DatabaseSync, collect: PipelineDeps['collect'], userId: string, now: number) {
   const email = process.env.NEXTSTEP_TRAINING_EMAIL?.trim().toLowerCase();
   const user = db.prepare('SELECT email FROM users WHERE id = ?').get(userId) as { email: string } | undefined;
   if (!email || user?.email.toLowerCase() !== email) return 0;
@@ -35,14 +44,15 @@ export async function collectTraining(db: DatabaseSync, collect: PipelineDeps['c
   for (const family of families) {
     for (const source of ['saramin', 'jobkorea', 'wanted', 'jumpit'] as const) {
       if (source === 'jumpit' && !DEV_FAMILIES.includes(family)) continue;
-      if (queued >= TRAINING_DAILY - backlog) return queued;
+      const left = TRAINING_DAILY - backlog - queued;
+      if (left <= 0) return queued;
       let postings;
-      try { ({ postings } = await collect[source](family, PER_CELL, profile, known(source))); } catch { continue; }
+      try { ({ postings } = await collect[source](family, Math.min(PER_CELL, left), profile, known(source))); } catch { continue; }
       for (const p of postings) {
         if (!p.body || known(source)(p.sourceId)) continue;
         const ref = trainingRef(source, p.sourceId);
         queuePosting(db, userId, ref, postingTaskInput({ id: ref, title: p.title, company: p.company, body: p.body }), ai.registeredProviders);
-        queued++;
+        if (++queued >= TRAINING_DAILY - backlog) return queued;
       }
     }
   }

@@ -375,7 +375,7 @@ export function createHandler(db: DatabaseSync, deps: PipelineDeps = defaultDeps
       // 출처별로 받은 공고 수(일부 실패와 전체 실패를 가르는 데 씀)와 실패한 공고 번호(원인 확인용, 원문 아님).
       sourceCollected: counts.sourceCollected, sourceFailureIds: counts.sourceFailures.filter(f => f.id).map(f => `${f.source}:${f.id}`) };
     // 운영자 계정이면 학습용 공고를 따로 모아 일로 올린다(하루 한 번). 갱신 결과·알림을 늦추지 않게 기다리지 않는다.
-    void collectTraining(db, deps.collect, job.userId).catch(() => undefined);
+    void collectTraining(db, deps.collect, job.userId).catch(error => console.error('학습용 공고 모으기 실패', error instanceof Error ? error.message : error));
     if (counts.collected === 0 && failed) return { status: '실패', errorCode: 'collect_failed', result };
     return { status: failed ? '일부 실패' : '성공', result };
   };

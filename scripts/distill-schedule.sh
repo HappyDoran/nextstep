@@ -22,7 +22,7 @@ install_one() {
 <dict>
   <key>Label</key><string>$1</string>
   <key>ProgramArguments</key>
-  <array><string>/bin/zsh</string><string>-lc</string><string>cd '$REPO' &amp;&amp; $3 &gt;&gt; '$4' 2&gt;&amp;1</string></array>
+  <array><string>/bin/zsh</string><string>-lc</string><string>cd '$REPO' &amp;&amp; { $3; } &gt;&gt; '$4' 2&gt;&amp;1</string></array>
   <key>StartCalendarInterval</key><dict>$2</dict>
   $load
   <key>ProcessType</key><string>Background</string>
@@ -41,7 +41,7 @@ case "${1:-status}" in
       rm -f "$AGENTS/$old.plist"
     done
     install_one com.nextstep.distill "<key>Hour</key><integer>1</integer><key>Minute</key><integer>55</integer>" \
-      "[ \\\$(date +%H) -lt 8 ] &amp;&amp; caffeinate -i pnpm distill --scheduled" "$DIR/distill.log" false
+      "[ \$(date +%H) -lt 8 ] &amp;&amp; caffeinate -i pnpm distill --scheduled" "$DIR/distill.log" false
     echo "예약함: 매일 01:55 학습 확인(6일마다, 08시 이후 건너뜀). Mac 깨우기: sudo pmset repeat wakeorpoweron MTWRFSU 01:55:00. 기록 $DIR/distill.log" ;;
   uninstall)
     for label in com.nextstep.distill com.nextstep.distill-corpus; do
@@ -50,9 +50,8 @@ case "${1:-status}" in
     done
     echo "예약을 지웠습니다." ;;
   status)
-    for label in com.nextstep.distill; do
-      if launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1; then echo "예약됨: $label"; else echo "예약 없음: $label"; fi
-    done
+    if launchctl print "gui/$(id -u)/com.nextstep.distill" >/dev/null 2>&1; then echo "예약됨: com.nextstep.distill"; else echo "예약 없음: com.nextstep.distill"; fi
+    [ -f "$AGENTS/com.nextstep.distill-corpus.plist" ] && echo "예전 예약 com.nextstep.distill-corpus가 남아 있음: install로 지우기"
     [ -f "$DIR/state.json" ] && cat "$DIR/state.json" || true ;;
   *) echo "사용: sh scripts/distill-schedule.sh install | uninstall | status"; exit 1 ;;
 esac

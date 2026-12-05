@@ -236,7 +236,9 @@ test('운영자 계정은 그날 첫 갱신 뒤 학습용 공고를 따로 모�
       const otherId = db.prepare("SELECT id FROM users WHERE email = 'b@example.com'").get().id;
       db.prepare("INSERT INTO ai_samples (user_id, posting_id, version, input, created_at, updated_at) VALUES (?, 'train:saramin:seen', 'v', '{}', '2026-12-01', '2026-12-01')").run(opId);
       assert.equal(await collectTraining(db, collect, otherId), 0);
-      const n = await collectTraining(db, collect, opId);
+      // 두 갱신이 겹쳐도 한 번만 모은다.
+      const [n, overlap] = await Promise.all([collectTraining(db, collect, opId), collectTraining(db, collect, opId)]);
+      assert.equal(overlap, 0);
       assert.ok(n > 0 && n <= 140);
       assert.equal(asked.filter(a => a.startsWith('jumpit:')).length, 4); // 점핏은 개발 직무(넷)만
       const tasks = db.prepare("SELECT provider, count(*) n FROM ai_tasks WHERE user_id = ? AND ref LIKE 'train:%' GROUP BY provider ORDER BY provider").all(opId).map(r => [r.provider, r.n]);

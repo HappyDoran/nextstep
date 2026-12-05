@@ -1,7 +1,7 @@
 ---
 title: 개발 가이드
 kind: guide
-last_verified: 2026-12-04
+last_verified: 2026-12-05
 ---
 
 # NextStep 개발 가이드
