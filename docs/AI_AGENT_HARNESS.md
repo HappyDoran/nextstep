@@ -45,10 +45,6 @@ skill을 읽었다는 기록을 서비스 데이터나 보고서로 저장하지
 
 프롬프트 역할은 템플릿·출력 스키마·정답 사례를 다루고, AI 처리 경로(내 AI·홈서버 로컬 LLM)는 TECH_RULES.md를 따른다. 기획서는 개발 단계에 가격·운영비·매출 목표를 넣지 않으므로 기획 역할은 사업 조사에서 이를 산정하지 않고 시장·경쟁·사용자 검증 근거만 다룬다. README.md·TECH_RULES.md·AGENTS.md·scripts·CI 등 공통 파일은 변경한 역할이 자기 사실만 고치고 겹치는 변경은 병합 담당이 정리한다.
 
-<!-- board:start -->
-역할 사이의 요청·답은 제품 저장소가 아니라 공유칸 D-Hall(`~/Develop/D-Hall/projects/nextstep/`)에 둔다. 역할마다 worktree·브랜치가 갈라져 있어도 병합 전에 서로 요청을 볼 수 있게 하기 위해서다. D-Hall 이름은 역할 5종, 병합 담당 `lead`, 공통 저장소 세션 `design-hub`·`template-hub`, 사람 `user`이고 `user`는 사람이 내리는 결정에만 쓴다. 사용법은 각 역할 정의의 「공유칸」 절과 nextstep-parallel이 소유한다.
-<!-- board:end -->
-
 ## 자동 검사와 한계
 
 구조 검사는 workspace 의존 그래프·소스 import 경계·도구 진입·skill·agent symlink·규범 문서와 skill·agent의 frontmatter·문서 상대 링크·개인 파일 추적을 검사한다. 검사 구현과 검사 항목의 정답은 scripts/check-structure.mjs, 회귀 검증은 tests/harness가 소유한다. Markdown 본문의 의미·`last_verified`의 진실성·보안의 완전성·역할 쓰기 범위 준수·임의 셸 우회는 검사하지 않으며 리뷰 대상이다.

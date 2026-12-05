@@ -4,7 +4,7 @@ NextStep의 브랜드 색상은 인디고이며 기본색은 #4F46E5로 선택�
 
 ## 값과 사용처
 
-디자인 기초는 공통 디자인 시스템(이 저장소와 같은 폴더의 `../D-design-system`)의 **코어**를 받아 쓰고, NextStep 디자인 시스템(전용 값·부품·로고·Figma 전용 부품·코어 받기 절차)은 이 패키지가 소유한다(2026-12-02부터, 2026-12-05에 공통 저장소에 남아 있던 NextStep 설정과 Figma 부품까지 옮김. 받은 버전은 `src/core/manifest.json`). 공통 저장소는 NextStep을 기억하지 않는다.
+디자인 기초는 공통 디자인 시스템의 **코어**를 받아 쓰고, NextStep 디자인 시스템(전용 값·부품·로고·Figma 전용 부품·코어 받기 절차)은 이 패키지가 소유한다(2026-12-02부터, 2026-12-05에 공통 저장소에 남아 있던 NextStep 설정과 Figma 부품까지 옮김. 받은 버전은 `src/core/manifest.json`). 공통 저장소는 NextStep을 기억하지 않는다.
 
 - `src/core/`: 공통 코어 복사본(원시·의미 토큰, 터치 밀도, Tailwind preset, 공통 컴포넌트, 검사기 `check.mjs`, 버전·해시 `manifest.json`). **이 폴더는 고치지 않는다.** 공통 저장소에서 고치고 개발 가이드의 코어 받기 명령으로 받는다. 직접 고치면 토큰 테스트가 실패한다. 버전별 변경과 반영 시 할 일은 공통 저장소 CHANGELOG.md가 소유한다.
 - `src/tokens.css`: NextStep 값. 브랜드(인디고) `--ds-palette-brand-*` 단계, 앱 틀 치수(`rail-width`·`header-height`·`statusbar-height`), 추천 분류 색 별칭. 공통 토큰은 brand 단계 외에는 덮어쓰지 않고, 새 역할은 새 이름으로 더한다.
@@ -35,7 +35,7 @@ Lucide React에서 필요한 아이콘을 정적으로 직접 import한다. 전�
 
 ## 현재 적용 기준
 
-Light/Dark 모두 background·foreground, card·popover, primary·secondary·muted·accent, destructive, border·border-strong·input·ring, success·warning·info·highlight 역할을 제공한다. 공통 디자인 시스템(D-design-system) 기준에 맞춰 2026-12-02에 foreground-subtle(placeholder·3:1)·surface-sunken·surface-hover·surface-pressed(면 위 마우스 올림·누름)·overlay(가림막, `opacity-scrim`과 함께)·link·destructive-hover·info-foreground와 상태별 `*-border`(success·warning·destructive·info)를 더했다. 비활성은 색 토큰 없이 `opacity-disabled` 하나로 표시한다. Dark에서는 그림자 농도를 40~56%로 올린다. CSS 변수 이름은 `--ds-color-<역할>`이다(공통 코어와 같은 접두사). 회색은 따뜻한 계열(Light 배경 #f7f6f3, Dark 배경 #161513)이다.
+Light/Dark 모두 background·foreground, card·popover, primary·secondary·muted·accent, destructive, border·border-strong·input·ring, success·warning·info·highlight 역할을 제공한다. 공통 디자인 시스템 기준에 맞춰 2026-12-02에 foreground-subtle(placeholder·3:1)·surface-sunken·surface-hover·surface-pressed(면 위 마우스 올림·누름)·overlay(가림막, `opacity-scrim`과 함께)·link·destructive-hover·info-foreground와 상태별 `*-border`(success·warning·destructive·info)를 더했다. 비활성은 색 토큰 없이 `opacity-disabled` 하나로 표시한다. Dark에서는 그림자 농도를 40~56%로 올린다. CSS 변수 이름은 `--ds-color-<역할>`이다(공통 코어와 같은 접두사). 회색은 따뜻한 계열(Light 배경 #f7f6f3, Dark 배경 #161513)이다.
 
 추천 분류는 `class-basic`·`class-challenge`·`class-unknown`·`class-exclude`(각각 `-muted` 배경)로 쓴다. 값은 success·warning·muted-foreground·destructive를 그대로 가리키므로 분류 색을 바꾸려면 이 별칭만 고친다. 분류는 색만으로 구분하지 않고 글자와 함께 표시한다.
 
