@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { jobFamilySchema, profileSchema, type JobFamily } from '@nextstep/contracts';
 import { aiState, postingTaskInput, queuePosting } from '../ai/remote.js';
+import { seoulParts } from '../schedule.js';
 import { DEV_FAMILIES } from '../sources/types.js';
 import type { PipelineDeps } from './pipeline.js';
 
@@ -29,7 +30,7 @@ async function collectOnce(db: DatabaseSync, collect: PipelineDeps['collect'], u
   const ai = aiState(db, userId, now);
   if (!ai.registered || !ai.settings.sendPostings) return 0;
   // 하루(한국 시각) 한 번: 오늘 이미 올렸거나, 아직 분석하지 않은 학습 일이 하루 몫만큼 밀려 있으면 건너뛴다.
-  const dayStart = new Date(`${new Date(now).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })}T00:00:00+09:00`).toISOString();
+  const dayStart = new Date(`${seoulParts(new Date(now)).date}T00:00:00+09:00`).toISOString();
   if (db.prepare("SELECT 1 FROM ai_tasks WHERE user_id = ? AND ref LIKE 'train:%' AND created_at >= ?").get(userId, dayStart)) return 0;
   const backlog = (db.prepare("SELECT count(DISTINCT ref) n FROM ai_tasks WHERE user_id = ? AND ref LIKE 'train:%' AND status = '대기'").get(userId) as { n: number }).n;
   if (backlog >= TRAINING_DAILY) return 0;

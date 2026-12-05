@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { jobFamilySchema } from '@nextstep/contracts';
 import { dataBlock, MAX_INPUT_CHARS, structured } from '../ai/llm.js';
 
-// 서류에서 추천 비교용 지원자 사실을 뽑는다. DB에 저장하지 않고 서버 메모리에서만 재사용한다.
+// 서류에서 추천 비교용 지원자 사실을 뽑는다. 서류 묶음(지시문 버전+본문 해시)마다 candidate_facts에 두고 서류가 바뀔 때만 다시 뽑는다.
 // 소형 모델이 직무를 영어(Frontend)로, 개월 수 자리에 연도(2025)를 넣었다(2026-11-22 홈서버 실측).
 // 그래서 직무는 열거형(대상 직무 6개 + 기타)으로 묶고, 모델은 시작·종료 연월만 옮겨 적게 한 뒤 개월은 코드가 센다.
 export const careerFamilySchema = z.enum([...jobFamilySchema.options, '기타']);

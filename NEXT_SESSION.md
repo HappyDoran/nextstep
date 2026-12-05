@@ -1,7 +1,7 @@
 ---
 title: 다음 세션 할 일
 kind: handoff
-last_verified: 2026-12-04
+last_verified: 2026-12-05
 ---
 
 # 다음 세션 할 일
@@ -14,7 +14,7 @@ last_verified: 2026-12-04
 
 ## 남은 일 (2026-12-01 정리)
 
-배포 상태: 홈서버는 커밋 5130f5a(2026-12-02, 학습용 공고 모으기 홈서버 이전까지, DB 버전 26)이다. `after-push.sh`로 CI·서버 커밋·서비스·health를 확인했고, 홈서버 환경 파일에 `NEXTSTEP_TRAINING_EMAIL`(운영자 계정)을 넣어 API를 재시작했다(사용자 승인, 이전 파일은 `nextstep.env.bak-20261202`). 그 앞 b11f062는 배포 화면(웹 버전 b11f062, 계정 메뉴가 버튼 오른쪽에 붙어 열림)은 2026-12-02 확인했다. 규칙 rules-2026-12-01은 12-01 21시 갱신에서 전체 재판정을 확인했다. 홈서버 공고 분석 모델은 첫 학습 모델 `nextstep-posting`(12-01 09:15 교체). 데스크톱 앱은 f153f32 이후 바뀐 코드가 없어 그때 빌드한 것을 그대로 쓴다(실행기가 Codex 0.172.0·Claude Code 2.1.332 로그인 상태를 보고). Windows 압축 파일은 `apps/desktop/release/NextStep-win-x64.zip`(실행 확인은 Windows 필요, Claude 경로는 Windows에서 아직 쓰지 않음). Mac 예약은 launchd `com.nextstep.distill-corpus` 하나다(매일 01:55, `caffeinate -i`): 학습용 공고 모으기·분석 뒤 매주 로컬 모델 학습 확인(6일마다, 08시 이후면 건너뜀). 사용자 결정 2026-12-01, 12-02에 01:55 깨우기 뒤 다시 잠들어 02:00·03:00 예약을 놓쳐 하나로 합침(d90f6f3). Mac 깨우기 `sudo pmset repeat wakeorpoweron MTWRFSU 01:55:00`은 사용자가 실행한다(전원 연결 필요).
+배포 상태: 홈서버는 커밋 5130f5a(2026-12-02, 학습용 공고 모으기 홈서버 이전까지, DB 버전 26)이다. `after-push.sh`로 CI·서버 커밋·서비스·health를 확인했고, 홈서버 환경 파일에 `NEXTSTEP_TRAINING_EMAIL`(운영자 계정)을 넣어 API를 재시작했다(사용자 승인, 이전 파일은 `nextstep.env.bak-20261202`). 그 앞 b11f062는 배포 화면(웹 버전 b11f062, 계정 메뉴가 버튼 오른쪽에 붙어 열림)은 2026-12-02 확인했다. 규칙 rules-2026-12-01은 12-01 21시 갱신에서 전체 재판정을 확인했다. 홈서버 공고 분석 모델은 첫 학습 모델 `nextstep-posting`(12-01 09:15 교체). 데스크톱 앱은 f153f32 이후 바뀐 코드가 없어 그때 빌드한 것을 그대로 쓴다(실행기가 Codex 0.172.0·Claude Code 2.1.332 로그인 상태를 보고). Windows 압축 파일은 `apps/desktop/release/NextStep-win-x64.zip`(실행 확인은 Windows 필요, Claude 경로는 Windows에서 아직 쓰지 않음). Mac 예약은 `com.nextstep.distill` 하나(매일 01:55 학습 확인, 명령은 개발 가이드). 12-05 01:55는 명령 이스케이프 오류로 돌지 않아 188b398에서 고쳐 다시 설치했다(검증 기록).
 
 ### A. 사용자가 직접 확인 (화면·실제 계정이 필요)
 

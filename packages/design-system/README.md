@@ -53,7 +53,7 @@ spring 설계값과 애니메이션 라이브러리는 제스처 동작을 구�
 
 ## 공통 컴포넌트
 
-`@nextstep/design-system`에서 가져온다. 공통 컴포넌트는 코어에서 다시 내보내고(아래 입력·표시의 Tag 외 공통 부품, 창), NextStep 전용 부품(분류 `Tag`·`ClassLabel`, `Lane`, `Row*`, `DueDate`, 로고, 틀, 분류 띠가 있는 `Sheet`)은 이 패키지가 소유한다. 상태·API·분류 판정은 넣지 않고 화면이 값을 넘긴다. Storybook `공통/버튼`, `공통/화면 부품`에서 기본·비활성·오류·빈 상태·Light/Dark를 확인한다.
+`@nextstep/design-system`에서 가져온다. 공통 컴포넌트는 코어에서 다시 내보내고(아래 입력·표시의 Tag 외 공통 부품, 창), NextStep 전용 부품(분류 `Tag`·`ClassLabel`, `Lane`, `Row*`, `DueDate`, 로고, 틀, 분류 띠가 있는 `Sheet`)은 이 패키지가 소유한다. 상태·API·분류 판정은 넣지 않고 화면이 값을 넘긴다. Storybook `공통/화면 부품`(버튼은 `공통 코어/컴포넌트`)에서 기본·비활성·오류·빈 상태·Light/Dark를 확인한다.
 
 - 입력: `Button`(primary·secondary·quiet·danger·destructive, md·sm, `loading`은 누를 수 없게 하고 회전 아이콘을 붙이며 흐리게 하지 않음. danger는 목록 안 글자형 삭제, destructive는 확인 창의 되돌릴 수 없는 동작), `Field`(라벨·도움말·오류)와 `Input`·`Select`·`Textarea`, `Toggle`(스위치), `Checkbox`·`Radio`(네이티브 입력+라벨, 오류는 `aria-invalid`), `OptionChip`(여러 개 고르기, 버튼)·`CheckChip`(같은 모양의 체크박스 칩, 폼 안), `Segmented`(하나 고르기, 같은 내용의 보기 전환), `Tabs`·`TabPanel`(한 번에 한 구역만 보이는 전환, 가로 밑줄형·세로형, 화살표·Home·End), `FileInput`(끌어다 놓기·눌러 고르기, 처리 중·비활성·오류), `Combobox`(입력하며 목록에서 고르기, datalist)·`DateInput`(date 입력)·`Slider`(range 입력) — 코어 1.0.0에서 추가, NextStep 화면에서는 아직 쓰지 않음. 화면에서 `<input type="checkbox|radio|file">`를 직접 꾸미지 않는다.
 - 표시: `Tag`·`ClassLabel`(분류는 색과 글자를 함께), `Lane`(마감·상태 묶음, 접기), `RowList`·`Row`·`RowTrigger`(카드 줄), `DueDate`(D-day, 3일 이하 강조), `StatePanel`(빈 상태·오류, 조건에 맞는 결과가 없을 때 포함), `Loading`·`Skeleton`, `Toast`(잠깐 알리고 사라짐), `Banner`(info·success·warning·destructive, 구역 단위로 남아 있는 알림. 구역을 불러오지 못한 오류는 Banner, 입력·동작 바로 옆 짧은 오류는 글자).

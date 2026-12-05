@@ -1,7 +1,7 @@
 ---
 title: AI Agent 작업 지원 체계
 kind: design
-last_verified: 2026-11-22
+last_verified: 2026-12-05
 ---
 
 # AI Agent 작업 지원 체계
@@ -44,7 +44,7 @@ skill을 읽었다는 기록을 서비스 데이터나 보고서로 저장하지
 | AI 프롬프트 | nextstep-prompt-engineer | apps/server/src/prompts, apps/server/tests/prompts (생성 시) | 기획서 8절, 기술 설계 C·D절, 계약 |
 | 사업 | nextstep-business | 없음(제안만) | 기획서 1·7·9절 |
 
-AI 처리 제공자는 미결정이므로 프롬프트 역할은 제공자 결정 전까지 템플릿·출력 스키마·정답 사례만 다룬다. 기획서는 개발 단계에 가격·운영비·매출 목표를 넣지 않으므로 사업 역할은 이를 산정하지 않고 시장·경쟁·사용자 검증 근거만 기획에 제안한다. README.md·TECH_RULES.md·AGENTS.md·scripts·CI 등 공통 파일은 변경한 역할이 자기 사실만 고치고 겹치는 변경은 병합 담당이 정리한다.
+프롬프트 역할은 템플릿·출력 스키마·정답 사례를 다루고, AI 처리 경로(내 AI·홈서버 로컬 LLM)는 TECH_RULES.md를 따른다. 기획서는 개발 단계에 가격·운영비·매출 목표를 넣지 않으므로 사업 역할은 이를 산정하지 않고 시장·경쟁·사용자 검증 근거만 기획에 제안한다. README.md·TECH_RULES.md·AGENTS.md·scripts·CI 등 공통 파일은 변경한 역할이 자기 사실만 고치고 겹치는 변경은 병합 담당이 정리한다.
 
 ## 자동 검사와 한계
 

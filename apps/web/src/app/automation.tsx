@@ -4,7 +4,7 @@ import { automationStatusSchema, type Me } from '@nextstep/contracts';
 import { Loading, Toggle } from '@nextstep/design-system';
 import { call } from './api-client';
 
-// 자동 갱신 ON/OFF 저장. 서버 예약 실행은 P1-06에서 이 값을 사용한다.
+// 자동 갱신 ON/OFF 저장. 켜진 사용자만 서버가 매일 공고 갱신·매시간 메일 확인 작업을 만든다.
 export function AutomationSetting({ me }: { me: Me }) {
   const client = useQueryClient();
   const key = ['settings', 'automation', me.id];

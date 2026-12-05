@@ -1,7 +1,7 @@
 import { jobFamilySchema, profileSchema, type JobFamily, type Profile } from '@nextstep/contracts';
 import type { Candidate } from './candidate.js';
 
-// 프로필 초안은 추천 판정이 쓰는 지원자 추출(candidate)에서 만든다. 같은 서류면 갱신과 결과를 공유해 다시 부르지 않고(서버 메모리 캐시),
+// 프로필 초안은 추천 판정이 쓰는 지원자 추출(candidate)에서 만든다. 같은 서류면 갱신과 결과(candidate_facts)를 공유해 다시 부르지 않고,
 // 직무별 실무 기간을 합쳐 경력 연수를 낸다. 화면은 지금 프로필에 더하기만 한다(빼지 않음).
 // 선호(지역·원격·고용 형태·요구 경력)와 경력 요약은 사용자 몫이라 비워 둔다(화면은 빈 요약이면 지금 값을 유지).
 // 소형 모델은 직무를 영어로(Frontend), 개월을 연도로(2025) 답하기도 한다(2026-11-22 홈서버 실측). 직무는 별칭으로 맞추고 개월은 1~480만 쓴다.

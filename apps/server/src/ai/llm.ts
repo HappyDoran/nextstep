@@ -17,7 +17,6 @@ export const usageTotals = { calls: 0, inputTokens: 0, outputTokens: 0 };
 // 개발·테스트용(운영에서는 켜지 않는다).
 // NEXTSTEP_AI_FAKE=1: 네트워크 없이 스키마에 맞는 고정 응답. NEXTSTEP_AI_CACHE_DIR: 같은 모델·지시·입력의 응답을 파일로 재사용.
 const fake = () => process.env.NEXTSTEP_AI_FAKE === '1';
-const think = () => process.env.NEXTSTEP_OLLAMA_THINK === '1';
 // 주소는 127.0.0.1에만 연다. 기본 모델은 정답 사례 비교로 정한 qwen3:1.7b(검증 기록).
 const ollamaUrl = () => process.env.NEXTSTEP_OLLAMA_URL ?? 'http://127.0.0.1:11434';
 export const ollamaModel = () => process.env.NEXTSTEP_OLLAMA_MODEL ?? 'qwen3:1.7b';
@@ -55,7 +54,7 @@ export async function structured<T extends z.ZodType>(name: string, schema: T, i
     try { return schema.parse(fakeValue(jsonSchema(schema))); } catch { throw new AiError('ai_invalid_output'); }
   }
   const dir = process.env.NEXTSTEP_AI_CACHE_DIR;
-  const file = dir && join(dir, `${createHash('sha256').update(JSON.stringify([`ollama:${model}${think() ? ':think' : ''}`, name, instructions, input])).digest('hex')}.json`);
+  const file = dir && join(dir, `${createHash('sha256').update(JSON.stringify([`ollama:${model}`, name, instructions, input])).digest('hex')}.json`);
   if (file) {
     try { return schema.parse(JSON.parse(readFileSync(file, 'utf8'))); } catch { /* 없거나 스키마가 바뀌면 새로 요청 */ }
   }
@@ -95,10 +94,10 @@ async function requestOllama<T extends z.ZodType>(schema: T, instructions: strin
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          // 생각 모드는 기본으로 끈다(느림). NEXTSTEP_OLLAMA_THINK=1은 품질 비교용.
-          model, stream: false, think: think(), format: jsonSchema(schema),
+          // 생각 모드는 끈다(느림, 기술 설계).
+          model, stream: false, think: false, format: jsonSchema(schema),
           // 출력 상한: 작은 모델이 JSON을 끝없이 이어 쓰는 경우를 막는다(구조화 출력은 보통 수백 토큰, 생각 모드면 더 길게).
-          options: { temperature: 0, num_ctx: 8192, num_predict: think() ? 6144 : 1536 },
+          options: { temperature: 0, num_ctx: 8192, num_predict: 1536 },
           messages: [{ role: 'system', content: instructions }, { role: 'user', content: input }],
         }),
         // 홈서버 실측(2026-11-21): 입력 읽기 약 20~30토큰/초(길수록 느려져 6,600토큰에 375초), 출력 약 5~8토큰/초.

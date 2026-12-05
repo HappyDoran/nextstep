@@ -1,11 +1,9 @@
 'use client';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { aiStatusSchema, type Me } from '@nextstep/contracts';
+import { aiStatusSchema, type AiSettings, type Me } from '@nextstep/contracts';
 import { Banner, Button, Field, Input, Loading, Tag, Toggle } from '@nextstep/design-system';
 import { call, useWhen } from '../api-client';
-
-type Settings = ReturnType<typeof aiStatusSchema.parse>['settings'];
 
 // 내 AI 연결(사용자 결정 2026-11-26, Claude 추가 2026-11-28): 이 사람의 기기(데스크톱 앱)가 자기 Codex·Claude 계정으로 공고·서류를 분석한다.
 // 공고는 켠 경로마다 같은 입력으로 분석해 결과를 비교하고 기본 분석(로컬 모델) 학습에 쓴다. 판정은 Codex 결과를 먼저 쓴다.
@@ -16,9 +14,9 @@ export function AiSetting({ me }: { me: Me }) {
   const key = ['settings', 'ai', me.id];
   const query = useQuery({ queryKey: key, queryFn: async () => aiStatusSchema.parse(await call('ai/status')), refetchInterval: 30_000, retry: false });
   // 사용자가 고치기 전에는 서버 값을 그대로 보여 준다.
-  const [edited, setEdited] = useState<Settings | null>(null);
+  const [edited, setEdited] = useState<AiSettings | null>(null);
   const save = useMutation({
-    mutationFn: async (next: Settings) => aiStatusSchema.parse(await call('ai/settings', { method: 'PUT', body: JSON.stringify(next), messages: { 400: '하루 상한은 1~200 사이로 넣으세요.' } })),
+    mutationFn: async (next: AiSettings) => aiStatusSchema.parse(await call('ai/settings', { method: 'PUT', body: JSON.stringify(next), messages: { 400: '하루 상한은 1~200 사이로 넣으세요.' } })),
     onSuccess: data => { client.setQueryData(key, data); setEdited(null); },
   });
   const s = query.data;
@@ -31,7 +29,7 @@ export function AiSetting({ me }: { me: Me }) {
     : !s.runner ? { tag: '미확인', label: '연결 전' } : !tool?.installed ? { tag: '도전', label: '설치 필요' } : !tool.loggedIn ? { tag: '도전', label: '로그인 필요' }
     : !s.settings.enabled || !s.settings[key] ? { tag: '미확인', label: '꺼짐' } : { tag: '미확인', label: '앱 꺼짐' };
   const changed = JSON.stringify(draft) !== JSON.stringify(s.settings);
-  const set = (patch: Partial<Settings>) => setEdited({ ...draft, ...patch });
+  const set = (patch: Partial<AiSettings>) => setEdited({ ...draft, ...patch });
   return <div className="grid gap-5">
     <div className="grid gap-2 rounded-surface border border-border px-4 py-3 text-body-sm">
       {tools.map(tool => {

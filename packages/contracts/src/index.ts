@@ -65,7 +65,6 @@ export const applicationEventSchema = z.object({
   at: z.string(),
 });
 export const applicationDetailSchema = applicationSchema.extend({ events: z.array(applicationEventSchema) });
-export type ApplicationDetail = z.infer<typeof applicationDetailSchema>;
 export const automationSchema = z.object({ enabled: z.boolean() }).strict();
 export type Application = z.infer<typeof applicationSchema>;
 
@@ -86,12 +85,13 @@ export const documentVersionSchema = z.object({ id: z.string(), filename: z.stri
 export const jobFamilySchema = z.enum(['프론트엔드', '앱 개발', '디자인', '기획', '백엔드', 'QA']);
 export type JobFamily = z.infer<typeof jobFamilySchema>;
 export const companyTypeSchema = z.enum(['대기업', '중견기업', '중소기업', '벤처·스타트업']);
+export const employmentTypeSchema = z.enum(['정규직', '계약직', '인턴', '프리랜서']);
 export const profileSchema = z.object({
   jobFamilies: z.array(jobFamilySchema).min(1).max(6),
   experiences: z.array(z.object({ jobFamily: jobFamilySchema, years: z.number().min(0).max(50) })).max(6),
   regions: z.array(z.string().trim().min(1).max(40)).max(10),
   remoteOk: z.boolean(),
-  employmentTypes: z.array(z.enum(['정규직', '계약직', '인턴', '프리랜서'])).max(4),
+  employmentTypes: z.array(employmentTypeSchema).max(4),
   // 공고 요구 경력 상한(년). null이면 제한 없음. 이전 저장분 호환을 위해 기본값 null.
   careerMax: z.number().int().min(0).max(30).nullable().default(null),
   skills: z.array(z.string().trim().min(1).max(60)).max(60),
@@ -216,7 +216,7 @@ export const reviewSchema = z.object({
 export type Review = z.infer<typeof reviewSchema>;
 // 메일 전체 보기 응답. 서버는 저장하지 않고 열 때마다 메일함에서 읽는다.
 export const reviewBodySchema = z.object({ text: z.string(), fromAddress: z.string() });
-const reviewStatus = z.enum(['지원 완료', '전형 진행중', '합격', '불합격', '열람']).optional();
+const reviewStatus = mailStatusSchema.exclude(['모호']).optional();
 export const reviewActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('link'), applicationId: z.string().min(1), status: reviewStatus }).strict(),
   z.object({ action: z.literal('create'), company: z.string().trim().min(1).max(200), roleTitle: z.string().trim().min(1).max(200), status: reviewStatus }).strict(),
@@ -252,13 +252,15 @@ export const aiSettingsSchema = z.object({
   sendMail: z.boolean(),
   dailyLimit: z.number().int().min(1).max(200),
 }).strict();
-export const AI_SETTINGS_DEFAULT: z.infer<typeof aiSettingsSchema> = { enabled: true, codex: true, claude: true, sendPostings: true, sendDocuments: true, sendMail: false, dailyLimit: 30 };
+export type AiSettings = z.infer<typeof aiSettingsSchema>;
+export const AI_SETTINGS_DEFAULT: AiSettings = { enabled: true, codex: true, claude: true, sendPostings: true, sendDocuments: true, sendMail: false, dailyLimit: 30 };
 /** 실행기가 1분마다 알리는 그 기기의 상태(설치·로그인 여부만, 로그인 정보는 보내지 않음). */
+const runnerToolSchema = z.object({ installed: z.boolean(), loggedIn: z.boolean(), version: z.string().max(80).nullable() }).strict();
 export const aiRunnerReportSchema = z.object({
   device: z.string().max(100),
-  codex: z.object({ installed: z.boolean(), loggedIn: z.boolean(), version: z.string().max(80).nullable() }).strict(),
+  codex: runnerToolSchema,
   // Claude를 알리지 않는 이전 앱도 받는다.
-  claude: z.object({ installed: z.boolean(), loggedIn: z.boolean(), version: z.string().max(80).nullable() }).strict().optional(),
+  claude: runnerToolSchema.optional(),
 }).strict();
 export const aiStatusSchema = z.object({
   settings: aiSettingsSchema,

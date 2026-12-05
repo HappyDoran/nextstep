@@ -3,11 +3,11 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle } from 'lucide-react';
 import { Banner, Button, Checkbox, CheckChip, Field, Input, Loading, Textarea } from '@nextstep/design-system';
-import { companyTypeSchema, jobFamilySchema, jobSchema, profileSchema, type JobFamily, type Me, type Profile } from '@nextstep/contracts';
+import { companyTypeSchema, employmentTypeSchema, jobFamilySchema, jobSchema, profileSchema, type JobFamily, type Me, type Profile } from '@nextstep/contracts';
 import { ACTIVE_JOB, AI_CAUSES, buttonIcon, call, draftKey, noticeKey, RequestError, useProfile, useProfileDraft, useWhen } from '../api-client';
 
 const FAMILIES = jobFamilySchema.options;
-const EMPLOYMENT = ['정규직', '계약직', '인턴', '프리랜서'] as const;
+const EMPLOYMENT = employmentTypeSchema.options;
 // 선호(지역·원격·고용 형태·요구 경력)는 기본값 없이 비워 둔다. 비어 있으면 제한 없음.
 const EMPTY: Profile = { jobFamilies: ['프론트엔드'], experiences: [], regions: [], remoteOk: false, employmentTypes: [], careerMax: null, skills: [], summary: '', salaryMin: null, excludeCompanies: [], favoriteCompanies: [], preferredSkills: [], avoidSkills: [], companyTypes: [] };
 const list = (text: string) => text.split(',').map(s => s.trim()).filter(Boolean);

@@ -1,7 +1,7 @@
 // NextStep 전용 Figma 부품(분류 태그·공고 목록 줄·앱 틀). 모듈이 아니라 공통 디자인 시스템 Figma 플러그인 안에 붙어
-// 실행되는 조각이다: 공통 플러그인 도우미(comp·frame·fill·text·variants·tag·inst 등)를 그대로 쓰고 figmaParts(ctx, prefix)를 선언한다.
+// 실행되는 조각이다: 공통 플러그인의 PARTS_API 목록 함수만 쓰고(목록 밖은 build가 막음) figmaParts(ctx, prefix)를 선언한다.
 // Figma 플러그인 생성 명령(docs/DEVELOPMENT.md '설치와 실행')이 src/ds.json의 figmaParts로 이 파일을 읽는다.
-// 도우미 이름·인자가 바뀌면 공통 플러그인(figma-plugin/plugin.js)을 기준으로 여기를 고친다.
+// PARTS_API 함수 이름·인자가 바뀌면 공통 플러그인(figma-plugin/plugin.js)을 기준으로 여기를 고친다.
 const CLASSES = [['basic', '기본'], ['challenge', '도전'], ['unknown', '미확인'], ['exclude', '제외']];
 async function row(ctx, k, label) {
   const r = comp(`Class=${k}`, { w: 600, pl: 0, px: 20, py: 14, gap: 16, justify: 'SPACE_BETWEEN' });

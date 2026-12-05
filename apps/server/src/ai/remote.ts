@@ -2,10 +2,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { AI_SETTINGS_DEFAULT, aiClaimRequestSchema, aiClaimSchema, type AiProvider, aiRunnerReportSchema, aiSettingsSchema, aiStatusSchema, aiSubmitSchema } from '@nextstep/contracts';
+import { AI_SETTINGS_DEFAULT, type AiSettings, aiClaimRequestSchema, aiClaimSchema, type AiProvider, aiRunnerReportSchema, aiSettingsSchema, aiStatusSchema, aiSubmitSchema } from '@nextstep/contracts';
 import { requireUser } from '../auth.js';
 import { dataBlock, MAX_INPUT_CHARS, strictJsonSchema } from './llm.js';
 import { REQUIREMENTS_INSTRUCTIONS, REQUIREMENTS_PROMPT_VERSION, requirementsSchema, type Requirements } from '../prompts/requirements.js';
+import { seoulParts } from '../schedule.js';
 import { CANDIDATE_INSTRUCTIONS, CANDIDATE_PROMPT_VERSION, candidateSchema, toCandidate, type Candidate } from '../prompts/candidate.js';
 
 // 내 AI 연결(사용자 결정 2026-11-26, 기술 설계 D): 서버는 분석할 일을 사용자별로 쌓고, 사용자 기기의 실행기(데스크톱 앱)가
@@ -25,9 +26,8 @@ export const PROVIDERS = ['codex', 'claude'] as const satisfies readonly AiProvi
 const RANK: Record<string, number> = { codex: 3, claude: 2, local: 1 };
 export const rank = (provider: string | null | undefined) => RANK[provider ?? ''] ?? 0;
 
-type AiSettings = z.infer<typeof aiSettingsSchema>;
 type Runner = z.infer<typeof aiRunnerReportSchema>;
-const today = (now: number) => new Date(now).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+const today = (now: number) => seoulParts(new Date(now)).date;
 const parse = <T>(text: string | null | undefined): T | null => { try { return text ? JSON.parse(text) as T : null; } catch { return null; } };
 
 export function aiState(db: DatabaseSync, userId: string, now = Date.now()) {
@@ -35,9 +35,8 @@ export function aiState(db: DatabaseSync, userId: string, now = Date.now()) {
   const settings: AiSettings = { ...AI_SETTINGS_DEFAULT, ...parse<Partial<AiSettings>>(row?.ai_settings) };
   const runner = parse<Runner>(row?.ai_runner);
   const seen = row?.ai_runner_seen_at ? Date.parse(row.ai_runner_seen_at) : 0;
-  // 이전 버전은 Codex 횟수만 calls로 두었다.
-  const stored = parse<{ date: string; calls?: number; codex?: number; claude?: number }>(row?.ai_usage);
-  const usage = stored?.date === today(now) ? { date: stored.date, codex: stored.codex ?? stored.calls ?? 0, claude: stored.claude ?? 0 } : { date: today(now), codex: 0, claude: 0 };
+  const stored = parse<{ date: string; codex?: number; claude?: number }>(row?.ai_usage);
+  const usage = stored?.date === today(now) ? { date: stored.date, codex: stored.codex ?? 0, claude: stored.claude ?? 0 } : { date: today(now), codex: 0, claude: 0 };
   const on = (p: AiProvider) => settings.enabled && settings[p];
   // 일주일 안에 알렸고 그때 설치돼 있던 경로: 승격·비교할 일을 쌓아 둔다. 3분 안에 알렸고 로그인된 경로: 지금 쓸 수 있다.
   const registeredProviders = PROVIDERS.filter(p => on(p) && seen > now - REGISTERED_MS && runner?.[p]?.installed === true);
