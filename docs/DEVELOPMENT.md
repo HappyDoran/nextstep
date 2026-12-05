@@ -93,7 +93,7 @@ Mac Ollama(`ollama serve`)에 `qwen3:1.7b`가 있어야 하고, `ssh doran-serve
 
 | 변수 | 소비자 | 기본값 / 의미 |
 |---|---|---|
-| NEXTSTEP_API_PORT | 서버 | 4100(1~65535). 값이 있는데 빈 값·소수·부호·16진수·범위 밖이면 서버가 시작하지 않음 |
+| NEXTSTEP_API_PORT | 서버 | 4100(1~65535). 값이 있는데 빈 값·소수·부호·앞자리 0·16진수·범위 밖이면 서버가 시작하지 않음 |
 | NEXTSTEP_DB_PATH | 서버 | 서버 실행 cwd의 `.data/nextstep.sqlite`. 공유하려면 절대 경로 지정 |
 | NEXTSTEP_API_URL | 웹 서버 route | http://127.0.0.1:4100. 브라우저로 전달하지 않음 |
 | NEXTSTEP_WEB_URL | 구글 로그인 리디렉션 주소(`/api/auth/google/callback`)·데스크톱 앱이 여는 주소 | 개발 기본 http://127.0.0.1:3100. 홈서버에서는 사설망 HTTPS 주소로 지정. 데스크톱 앱은 원격이면 HTTPS만 허용하고, 환경 변수가 없으면 앱 사용자 데이터 폴더의 `settings.json`의 `webUrl`을 읽음(macOS 설치 앱은 `~/Library/Application Support/NextStep/`, `pnpm dev:desktop`은 `~/Library/Application Support/@nextstep/desktop/`로 서로 다름. 둘 다 없으면 설치 앱은 홈서버 주소 `https://doran-server.tail70f0b3.ts.net`, 개발 실행은 개발 기본 주소를 엶. 연결하지 못하면 Tailscale 연결 확인 안내 창을 띄움) |
@@ -103,7 +103,7 @@ Mac Ollama(`ollama serve`)에 `qwen3:1.7b`가 있어야 하고, `ssh doran-serve
 | NEXTSTEP_SECURE_COOKIE | 서버 | `1`이면 세션 쿠키에 Secure 지정. HTTPS 배포에서 필수, 로컬 HTTP 개발은 미지정 |
 | NEXTSTEP_OLLAMA_URL·NEXTSTEP_OLLAMA_MODEL | 서버·평가·검증 명령 | 로컬 Ollama 주소 http://127.0.0.1:11434, 모델 qwen3:1.7b |
 | NEXTSTEP_AI_FAKE·NEXTSTEP_AI_CACHE_DIR | 서버(개발용, 운영에서 켜지 않음) | 개발 시간 절감. `NEXTSTEP_AI_FAKE=1`은 로컬 AI 대신 스키마에 맞는 고정 응답(화면·흐름 개발), `NEXTSTEP_AI_CACHE_DIR`(예: `.data/ai-cache`)은 같은 모델·지시·입력의 응답을 파일(0600)로 재사용. 판정은 규칙이라 상한이 없다. 캐시에는 추출 결과(회사명 등)가 남으므로 개발 중에만 쓰고 필요 없으면 폴더를 지운다 |
-| NEXTSTEP_SCHEDULE_HOUR | 서버 | 21. 한국 시간 기준 예약 실행 시작 시각(0~23). 값이 있는데 빈 값·소수·부호·16진수·범위 밖이면 서버가 시작하지 않음 |
+| NEXTSTEP_SCHEDULE_HOUR | 서버 | 21. 한국 시간 기준 예약 실행 시작 시각(0~23). 값이 있는데 빈 값·소수·부호·앞자리 0·16진수·범위 밖이면 서버가 시작하지 않음 |
 | NEXTSTEP_TRAINING_EMAIL | 서버 | 없음. 학습용 공고를 모아 그 계정 실행기에 분석을 맡길 운영자 계정 이메일(하루 한 번, 경로마다 140건). 없으면 모으지 않음 |
 | NEXTSTEP_SECRET_KEY | 서버 | 선택. base64 32바이트 연결 비밀정보 암호화 키. 없으면 DB 옆 `secret.key`를 만들어 씀 |
 | NAVER_IMAP_USER·NAVER_IMAP_PASSWORD | `verify:naver` | 동의한 계정의 주소·앱 비밀번호. 실행 셸에서만 지정하고 파일·로그에 남기지 않음 |
