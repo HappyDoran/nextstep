@@ -11,12 +11,12 @@ Agent가 과거 대화 없이 작업을 시작해 사실을 찾고, 변경을 �
 ```
 AGENTS.md (= CLAUDE.md)  →  작업 범위·완료 조건 확인(백로그)  →  소유 문서 선택
   →  실제 코드·설정 확인  →  작업 유형별 skill 적용  →  코드·소유 문서 변경
-  →  docs/DEVELOPMENT.md 검증  →  review  →  커밋 본문에 이유·검증 보존  →  다음 세션
+  →  docs/DEVELOPMENT.md 검증  →  review  →  커밋 본문에 이유·검증 보존  →  NEXT_SESSION.md  →  다음 세션
 ```
 
 ## 진입점과 skill
 
-진입점은 AGENTS.md다. 전역 기술 규칙은 TECH_RULES.md, 지역 규칙은 각 workspace의 AGENTS.md가 소유한다. skill은 `.codex/skills/<name>/SKILL.md`, 역할 정의는 `.codex/agents/<name>.md`가 canonical이며 `CLAUDE.md`와 `.claude/` 아래 skill·agent는 symlink만 둔다. 루트 규범 문서(AGENTS.md, TECH_RULES.md)와 `docs/` 아래 문서는 `title`, `kind`(`rule|design|spec|guide|runbook|snapshot|history`), `last_verified` frontmatter를 둔다. README.md처럼 사람이 먼저 읽는 문서와 workspace AGENTS.md는 frontmatter를 두지 않는다. skill·agent frontmatter의 `name`은 디렉터리·파일명과 같다.
+진입점은 AGENTS.md다. 전역 기술 규칙은 TECH_RULES.md, 지역 규칙은 각 workspace의 AGENTS.md가 소유한다. skill은 `.codex/skills/<name>/SKILL.md`, 역할 정의는 `.codex/agents/<name>.md`가 canonical이며 `CLAUDE.md`와 `.claude/` 아래 skill·agent는 symlink만 둔다. 루트 규범 문서(AGENTS.md, TECH_RULES.md, NEXT_SESSION.md)와 `docs/` 아래 문서는 `title`, `kind`(`rule|design|spec|guide|runbook|snapshot|history|handoff`), `last_verified` frontmatter를 둔다. README.md처럼 사람이 먼저 읽는 문서와 workspace AGENTS.md는 frontmatter를 두지 않는다. skill·agent frontmatter의 `name`은 디렉터리·파일명과 같다.
 
 | skill | 적용 시점 |
 |---|---|
@@ -28,6 +28,7 @@ AGENTS.md (= CLAUDE.md)  →  작업 범위·완료 조건 확인(백로그)  �
 | nextstep-backlog | 기능 착수·완료, 다음 작업 선택 |
 | nextstep-spec-discovery | 범위·요구·완료 조건 정리·변경 |
 | nextstep-parallel | 여러 역할로 나누는 작업, 병렬 실행·병합 |
+| nextstep-design-system | 디자인 기초 값 교체·검수·Figma 라이브러리 |
 
 skill을 읽었다는 기록을 서비스 데이터나 보고서로 저장하지 않는다.
 

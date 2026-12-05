@@ -21,6 +21,7 @@ test('규범 문서·skill·agent frontmatter 누락과 이름 불일치를 잡�
   try {
     writeFileSync(join(root, 'AGENTS.md'), '---\ntitle: 규범\nkind: rule\nlast_verified: 2026-01-01\n---\n# 규범\n');
     writeFileSync(join(root, 'TECH_RULES.md'), '---\ntitle: 기술\nkind: 메모\nlast_verified: 2026-01-01\n---\n');
+    writeFileSync(join(root, 'NEXT_SESSION.md'), '---\ntitle: 다음\nkind: handoff\n---\n');
     mkdirSync(join(root, 'docs/spec'), { recursive: true });
     writeFileSync(join(root, 'docs/spec/a.md'), '# frontmatter 없음\n');
     mkdirSync(join(root, '.codex/skills/good'), { recursive: true });
@@ -28,7 +29,7 @@ test('규범 문서·skill·agent frontmatter 누락과 이름 불일치를 잡�
     mkdirSync(join(root, '.codex/agents'));
     writeFileSync(join(root, '.codex/agents/x-planner.md'), '---\nname: x-planner\ndescription: 기획\ntools: Read\n---\n');
     const errors = frontmatterErrors(root);
-    assert.equal(errors.length, 4, errors.join('\n'));
+    assert.equal(errors.length, 5, errors.join('\n'));
     assert.deepEqual(parseFrontmatter('---\nname: a\n---\n'), { name: 'a' });
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

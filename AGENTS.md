@@ -1,7 +1,7 @@
 ---
 title: NextStep 에이전트 작업 규칙
 kind: rule
-last_verified: 2026-11-22
+last_verified: 2026-12-05
 ---
 
 # NextStep 에이전트 작업 규칙
@@ -49,7 +49,7 @@ last_verified: 2026-11-22
 | 범위 정리·변경 | docs/spec/서비스기획서.md, docs/spec/기술설계.md |
 | 기능 착수·완료, 다음 작업 선택 | docs/spec/백로그.md, `nextstep-backlog` |
 | 범위·요구·완료 조건 정리·변경 | docs/spec/서비스기획서.md, `nextstep-spec-discovery` |
-| 화면·공통 UI 변경 | packages/design-system/README.md |
+| 화면·공통 UI·토큰·Figma 라이브러리 변경 | packages/design-system/README.md, `nextstep-design-system` |
 | 역할을 지정받은 작업 | `.codex/agents/nextstep-<역할>.md`, docs/AI_AGENT_HARNESS.md 역할 표 |
 | 여러 역할로 나누는 작업 | `nextstep-parallel` |
 | 완료 전 / 커밋·푸시 | `nextstep-review` / `nextstep-commit` |
@@ -72,3 +72,4 @@ last_verified: 2026-11-22
 3. 코드와 소유 문서를 함께 바꾸고 frontmatter의 `last_verified`를 갱신한다.
 4. docs/DEVELOPMENT.md의 검증을 실행하고 `nextstep-review`를 적용한다.
 5. 완료 보고와 커밋 본문에 실행한 검증과 실행하지 못한 검증을 구분해 적는다.
+6. 세션을 끝낼 때 NEXT_SESSION.md에 다음 순서만 남기고 끝낸 항목은 지운다.

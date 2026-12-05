@@ -66,15 +66,15 @@ export function parseFrontmatter(source) {
   if (!match) return undefined;
   return Object.fromEntries(match[1].split('\n').map(line => /^([\w-]+):\s*(.*)$/.exec(line)).filter(Boolean).map(([, key, value]) => [key, value.trim()]));
 }
-const kinds = new Set(['rule', 'design', 'spec', 'guide', 'runbook', 'snapshot', 'history']);
+const kinds = new Set(['rule', 'design', 'spec', 'guide', 'runbook', 'snapshot', 'history', 'handoff']);
 const list = dir => (existsSync(dir) ? readdirSync(dir) : []);
 export function frontmatterErrors(root) {
   const errors = [];
-  const ruleDocs = ['AGENTS.md', 'TECH_RULES.md'].filter(path => existsSync(join(root, path)));
+  const ruleDocs = ['AGENTS.md', 'TECH_RULES.md', 'NEXT_SESSION.md'].filter(path => existsSync(join(root, path)));
   if (existsSync(join(root, 'docs'))) ruleDocs.push(...walk(join(root, 'docs')).filter(path => extname(path) === '.md').map(path => relative(root, path)));
   for (const path of ruleDocs) {
     const meta = parseFrontmatter(readFileSync(join(root, path), 'utf8'));
-    if (!meta?.title || !kinds.has(meta.kind)) errors.push(`${path}: title·kind frontmatter가 필요합니다.`);
+    if (!meta?.title || !kinds.has(meta.kind)) errors.push(`${path}: title·kind(${[...kinds].join('|')}) frontmatter가 필요합니다.`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(meta?.last_verified ?? '')) errors.push(`${path}: last_verified(YYYY-MM-DD)가 필요합니다.`);
   }
   for (const name of list(join(root, '.codex/skills'))) {

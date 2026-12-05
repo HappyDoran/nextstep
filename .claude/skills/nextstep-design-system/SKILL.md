@@ -1,0 +1,1 @@
+../../../.codex/skills/nextstep-design-system/SKILL.md
