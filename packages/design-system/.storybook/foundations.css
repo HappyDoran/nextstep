@@ -18,3 +18,4 @@ body { @apply bg-background font-sans text-body text-foreground; }
 .foundation-palette code { @apply text-caption text-muted-foreground; }
 .foundation-rules li { @apply my-3; }
 .foundation-value { @apply inline-block break-words font-mono text-caption text-muted-foreground; }
+

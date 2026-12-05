@@ -2,11 +2,22 @@
 
 NextStep의 브랜드 색상은 인디고이며 기본색은 #4F46E5로 선택했다. Light/Dark의 액션·포커스·보조 면에 같은 계열을 사용하고 성공·경고 등 상태색은 별도 의미를 유지한다. 제품 화면은 2026-11-19 화면 개편(P1-16)으로 이 토큰·공통 컴포넌트를 쓴다. 실제 계정·공고·메일 데이터는 사용하지 않는다.
 
-## 값과 사용처
+디자인 기초는 공통 디자인 시스템의 **코어**를 받아 쓰고, NextStep 디자인 시스템(전용 값·부품·로고·Figma 전용 부품·코어 받기 절차)은 이 패키지가 소유한다(2026-12-02부터, 2026-12-05에 공통 저장소에 남아 있던 NextStep 설정과 Figma 부품까지 옮김. 받은 버전은 `src/core/manifest.json`). 공통 저장소는 NextStep을 기억하지 않는다. 토큰·Tailwind preset·공통 컴포넌트·검사기는 코어를 `src/core/`에 복사본으로 받는다. `src/core/`는 직접 고치지 않는다. `core/manifest.json` 해시와 다르면 테스트가 실패하니 공통 저장소에서 고치고 받는다. 코어 받기(`sync`)·검사(`check`)·Figma 플러그인 코드(`build`) 명령은 개발 가이드가 소유하고, 프로젝트 설정은 `src/ds.json`이다.
 
-디자인 기초는 공통 디자인 시스템의 **코어**를 받아 쓰고, NextStep 디자인 시스템(전용 값·부품·로고·Figma 전용 부품·코어 받기 절차)은 이 패키지가 소유한다(2026-12-02부터, 2026-12-05에 공통 저장소에 남아 있던 NextStep 설정과 Figma 부품까지 옮김. 받은 버전은 `src/core/manifest.json`). 공통 저장소는 NextStep을 기억하지 않는다.
+코드 토큰이 값의 정본이고 Storybook과 Figma는 같은 이름으로 따라간다. 값 교체·검수·Figma 위임 절차는 `nextstep-design-system` skill이 소유한다.
 
-- `src/core/`: 공통 코어 복사본(원시·의미 토큰, 터치 밀도, Tailwind preset, 공통 컴포넌트, 검사기 `check.mjs`, 버전·해시 `manifest.json`). **이 폴더는 고치지 않는다.** 공통 저장소에서 고치고 개발 가이드의 코어 받기 명령으로 받는다. 직접 고치면 토큰 테스트가 실패한다. 버전별 변경과 반영 시 할 일은 공통 저장소 CHANGELOG.md가 소유한다.
+## 계층과 이름
+
+1. 원시(`src/core/primitives.css`): `--ds-palette-<색>-<단계>`, `space`, `font-size`, `radius`, `shadow`, `duration`, `ease`. 제품 코드가 직접 쓰지 않는다.
+2. 의미(`src/core/tokens.css`): `--ds-color-<역할>`, `--ds-type-<역할>-{size,weight,line-height,tracking}`, `radius-{control,surface,dialog}`, `icon-size-*`, `focus-*`, `z-*`, `opacity-*`. Light가 기본이며 `data-ds-theme="dark"` 범위에서 값을 바꾼다.
+3. 사용(`src/core/tailwind-preset.ts`를 받는 `src/tailwind-preset.ts`): CSS 값을 복제하지 않고 Tailwind 이름에 연결한다(`bg-primary`, `text-body`, `rounded-control`, `size-icon-md`, `duration-fast ease-out`).
+4. 프로젝트(`src/tokens.css`, `src/tailwind-preset.ts`의 `extend`, `src/*.tsx`): brand 단계 덮기와 NextStep 전용 역할·부품만 둔다. 공통 토큰을 덮어쓰면 검사가 실패한다. 지금 프로젝트 부품은 아래 "공통 컴포넌트"의 NextStep 전용 부품(`src/display.tsx`·`src/overlay.tsx`·`src/shell.tsx`)이다.
+
+색상 역할은 shadcn 규약을 따른다(코어가 소유하며 `foreground-subtle`, `surface-*`, `link`, 상태 `*-border` 등이 더 있다): background·foreground, card·popover(+foreground), primary(+foreground, action-hover, action-active), secondary, muted, accent, destructive(+foreground, muted), border·input·ring, success·warning(+foreground, muted), info·highlight(+muted). 타입 역할은 display·title-lg·title·body-lg·body·body-sm·caption·micro·mono 9종이다. Figma 변수는 CSS 이름의 `-` 계층을 `/`로 바꾼 같은 이름을 쓴다(`--ds-color-primary` ↔ `color/primary`).
+
+파일별 소유:
+
+- `src/core/`: 공통 코어 복사본(원시·의미 토큰, 터치 밀도, Tailwind preset, 공통 컴포넌트, 검사기 `check.mjs`, 버전·해시 `manifest.json`). **이 폴더는 고치지 않는다.** 공통 저장소에서 고치고 개발 가이드의 코어 받기 명령으로 받는다. 직접 고치면 코어 테스트가 실패한다. 버전별 변경과 반영 시 할 일은 공통 저장소 CHANGELOG.md가 소유한다.
 - `src/tokens.css`: NextStep 값. 브랜드(인디고) `--ds-palette-brand-*` 단계, 앱 틀 치수(`rail-width`·`header-height`·`statusbar-height`), 추천 분류 색 별칭. 공통 토큰은 brand 단계 외에는 덮어쓰지 않고, 새 역할은 새 이름으로 더한다.
 - 테마: Light가 기본이며 `data-ds-theme="dark"` 범위에서 값을 바꾼다. 웹은 첫 그리기 전에 운영체제 설정(prefers-color-scheme)을 읽어 `<html data-ds-theme>`를 정하고 설정이 바뀌면 따라간다(2026-11-19). 앱 안 테마 전환은 없다. Dark에서만 다른 색이 필요하면 `[[data-ds-theme=dark]_&]:` 변형을 쓴다.
 - `src/styles.css`: 로컬 Pretendard Variable → 코어 토큰 → NextStep 토큰을 불러오는 전역 진입점. 컴포넌트·타입·아이콘 CSS 클래스는 정의하지 않는다.
@@ -15,23 +26,50 @@ NextStep의 브랜드 색상은 인디고이며 기본색은 #4F46E5로 선택�
 - `src/ds.json`: 공통 도구가 읽는 NextStep 설정(이름, Figma 로고, 아이콘을 찾을 소스 폴더, Figma 전용 부품 파일, Figma 이름→코드 이름 별칭 `ClassTag`→`ClassLabel`).
 - `figma/logo.svg`: Figma Cover 로고. `figma/parts.js`: NextStep 전용 Figma 부품(ClassTag·Row·Lane·PageHeader·NavItem·StatusBar). 모듈이 아니라 공통 Figma 플러그인 안에 붙어 실행되는 조각이라 ESLint 대상에서 뺐다. 공통 플러그인 도우미가 바뀌면 이 파일을 고친다.
 
-웹에서 `@nextstep/design-system/styles.css`를 한 번 불러온다. Tailwind에는 `@nextstep/design-system/tailwind-preset`을 연결한다. 제품 색상은 원시 팔레트가 아니라 의미 토큰으로 소비한다. 서버 상태·API·도메인 판정은 이 패키지에 넣지 않는다.
+## 불변 규칙
+
+- 컴포넌트·화면은 의미 토큰만 소비한다. 원시 팔레트·임의 hex·px 값을 쓰지 않는다.
+- 다크 모드는 테마 범위의 토큰 값 전환만으로 동작한다. 다크 전용 컴포넌트·클래스를 만들지 않는다.
+- 역할 이름·타입 역할 단계는 코드와 Figma가 1:1이다. 이름을 바꾸면 양쪽과 테스트를 함께 바꾼다. 역할이 부족하면 새 역할을 추가한다.
+- 값의 정본은 코드다. Figma에서 바꾼 값은 코드에 반영한 뒤에만 확정한다.
+- 진입은 ease-out, 위치 전환은 ease-in-out, hover는 ease를 기본으로 한다. 이동은 transform·opacity로만 처리하고 `prefers-reduced-motion`에서 이동·회전을 없앤다. 반복 키보드 작업에는 진입 애니메이션을 두지 않는다.
+- 프로젝트 전용 부품은 실제 화면이 필요로 할 때 이 패키지에 추가한다. 여러 서비스에 필요하면 공통 디자인 시스템 코어에 올린다(이 프로젝트에서 검증한 뒤).
+- `src/core/`를 고치지 않는다. 코어 테스트가 해시로 막는다.
+
+## 사용
+
+웹에서 `@nextstep/design-system/styles.css`를 한 번 불러온다. Tailwind에는 `@nextstep/design-system/tailwind-preset`을 연결한다. 제품 색상은 원시 팔레트가 아니라 의미 토큰으로 소비한다. 서버 상태·API·도메인 판정은 이 패키지에 넣지 않는다. 앱 Tailwind content에 이 패키지 소스도 등록한다. 공통 컴포넌트(`Button`, `Field`, `ConfirmDialog`, `Sheet` 등)는 `@nextstep/design-system`에서 import한다.
 
 본문을 읽기 위한 타이포와 제목·보조·mono 역할을 분리한다. micro 크기는 장식적인 보조 레이블용이며 공고·근거·필수 안내 본문에 쓰지 않는다. 시스템 글꼴을 fallback으로 유지하며 웹 폰트는 외부 CDN에 요청하지 않는다.
 
-## 아이콘
+### 아이콘
 
 Lucide React에서 필요한 아이콘을 정적으로 직접 import한다. 전체 아이콘 레지스트리·이름 매핑·별도 래퍼를 만들지 않는다. 크기는 `size-icon-xs/sm/base/md/lg`, 기본 선은 `stroke-icon`, 강조와 작은 크기는 `stroke-emphasis`를 사용한다. 아이콘은 `shrink-0`으로 축소를 막고 현재 글자색을 상속한다. 회전은 `animate-spin motion-reduce:animate-none`으로 처리한다. 실제 크기와 선 두께의 정답은 tokens.css가 소유한다.
 
 텍스트 옆의 장식 아이콘은 `aria-hidden="true" focusable="false"`로 표시한다. 아이콘만 있는 버튼은 버튼에 행동을 설명하는 `aria-label`을 둔다. 의미를 아이콘·색상 하나로만 전달하지 않는다. 회전은 처리중 표시에서만 사용하고 동작 감소 설정에서는 멈춘다.
 
-## 공통 코어 받기·Figma
+### Tailwind 사용 계약
 
-코어 받기·검사·Figma 플러그인 생성 명령은 [개발 가이드](../../docs/DEVELOPMENT.md)의 '설치와 실행' 표가 소유한다. Figma는 "NextStep Design System" 파일에서 공통 플러그인(Plugins → Development → Common Design System)을 열고 `NextStep` 프리셋으로 생성한다. 플러그인 설치·생성 결과는 공통 저장소 README "Figma"를 따른다.
+화면·공통 컴포넌트·Storybook은 같은 Tailwind preset을 사용한다. styled-components나 다른 CSS-in-JS 런타임은 사용하지 않는다. CSS 변수로 값을 보관하는 것은 별도 스타일링 프레임워크 도입이 아니다. 테마 값을 바꾸면 같은 유틸리티를 사용하는 화면에 적용된다.
+
+```tsx
+<p className="text-body text-foreground">추천 근거를 확인하세요.</p>
+<Search className="size-icon-md shrink-0 stroke-icon" aria-hidden="true" focusable="false" />
+```
+
+타입은 `text-display`, `text-title-lg`, `text-title`, `text-body-lg`, `text-body`, `text-body-sm`, `text-caption`, `text-micro`, `font-mono text-mono`로 사용한다. 각 text 역할은 크기·줄간격·굵기·자간을 함께 적용한다. 기본 굵기를 유지할 때 불필요한 font-normal 등을 덧붙이지 않는다.
+
+앱의 Tailwind content에는 앱 소스와 공통 UI 패키지 소스를 모두 등록한다. Storybook은 자체 PostCSS/Tailwind 설정으로 같은 preset을 컴파일한다. 런타임 문자열 조합으로 유틸리티 이름을 만들지 말고, 여러 크기·역할이 필요하면 완전한 클래스 문자열을 정적으로 매핑한다.
+
+CSS는 토큰·폰트·전역 base에 사용한다. 카탈로그의 배치 규칙도 @apply로 같은 Tailwind 유틸리티를 소비한다. 색상표 등 런타임 토큰 값을 시각화하는 샘플의 inline style은 카탈로그 용도이며 제품 스타일의 기본 작성 방식으로 사용하지 않는다.
 
 ## 확인
 
-실행·검증 명령은 [개발 가이드](../../docs/DEVELOPMENT.md)가 소유한다. 토큰 테스트는 코어 검사기(`src/core/check.mjs`)로 코어 무변경(해시), 공통 토큰 덮어쓰기, 모든 `var(--ds-*)` 참조의 누락·순환, Light/Dark 대비(본문·피드백 4.5:1, 포커스·입력 경계 3:1)와 분류 글자 대비를 확인한다. 자동 계산이 전체 UI의 WCAG 준수나 브라우저 시각 검토를 대신하지 않는다. 색상·타이포·간격·radius·그림자·모션·아이콘은 Storybook에서 실제 렌더링해 확인한다.
+실행·검증 명령은 [개발 가이드](../../docs/DEVELOPMENT.md)가 소유한다. `tests/core.test.mjs`가 코어 검사기(`src/core/check.mjs`)로 코어 무변경(해시), 공통 토큰 덮어쓰기, 모든 `var(--ds-*)` 참조의 누락·순환, Light/Dark 대비(본문·피드백 4.5:1, 포커스·입력 경계 3:1)와 분류 글자 대비(`check({ extraPairs })`)를 확인하고, `tests/tailwind.test.mjs`가 유틸리티의 토큰 소비를 확인한다. 자동 계산이 전체 UI의 WCAG 준수나 브라우저 시각 검토를 대신하지 않는다. 색상·타이포·간격·radius·그림자·모션·아이콘은 Storybook에서 실제 렌더링해 확인한다.
+
+## 공통 코어 받기·Figma
+
+코어 받기·검사·Figma 플러그인 생성 명령은 [개발 가이드](../../docs/DEVELOPMENT.md)의 '설치와 실행' 표가 소유한다. Figma는 "NextStep Design System" 파일에서 공통 플러그인(Plugins → Development → Common Design System)을 열고 `NextStep` 프리셋으로 생성한다. 플러그인 설치·생성 결과는 공통 저장소 README "Figma"를 따른다.
 
 ## 현재 적용 기준
 
@@ -61,18 +99,3 @@ spring 설계값과 애니메이션 라이브러리는 제스처 동작을 구�
 - 틀: `AppShell`, `Rail`·`NavItem`(Next.js `Link`를 `link`로 넘김), `PageHeader`, `StatusBar`.
 
 줄 전체를 누르게 할 때 버튼 안에 다른 조작을 넣지 않는다. `RowTrigger`가 줄을 덮고, 줄 안의 선택칸 등은 `relative z-10`으로 그 위에 둔다.
-
-## Tailwind 사용 계약
-
-화면·공통 컴포넌트·Storybook은 같은 Tailwind preset을 사용한다. styled-components나 다른 CSS-in-JS 런타임은 사용하지 않는다. CSS 변수로 값을 보관하는 것은 별도 스타일링 프레임워크 도입이 아니다. 테마 값을 바꾸면 같은 유틸리티를 사용하는 화면에 적용된다.
-
-```tsx
-<p className="text-body text-foreground">추천 근거를 확인하세요.</p>
-<Search className="size-icon-md shrink-0 stroke-icon" aria-hidden="true" focusable="false" />
-```
-
-타입은 `text-display`, `text-title-lg`, `text-title`, `text-body-lg`, `text-body`, `text-body-sm`, `text-caption`, `text-micro`, `font-mono text-mono`로 사용한다. 각 text 역할은 크기·줄간격·굵기·자간을 함께 적용한다. 기본 굵기를 유지할 때 불필요한 font-normal 등을 덧붙이지 않는다.
-
-앱의 Tailwind content에는 앱 소스와 공통 UI 패키지 소스를 모두 등록한다. Storybook은 자체 PostCSS/Tailwind 설정으로 같은 preset을 컴파일한다. 런타임 문자열 조합으로 유틸리티 이름을 만들지 말고, 여러 크기·역할이 필요하면 완전한 클래스 문자열을 정적으로 매핑한다.
-
-CSS는 토큰·폰트·전역 base에 사용한다. 카탈로그의 배치 규칙도 @apply로 같은 Tailwind 유틸리티를 소비한다. 색상표 등 런타임 토큰 값을 시각화하는 샘플의 inline style은 카탈로그 용도이며 제품 스타일의 기본 작성 방식으로 사용하지 않는다.

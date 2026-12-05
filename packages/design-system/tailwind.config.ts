@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss';
-import nextstepPreset from './src/tailwind-preset';
+import preset from './src/tailwind-preset';
 const config = {
-  presets: [nextstepPreset],
+  presets: [preset],
   content: { relative: true, files: ['./src/**/*.{ts,tsx}', './.storybook/**/*.{ts,tsx}'] },
 } satisfies Config;
 export default config;

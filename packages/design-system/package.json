@@ -9,6 +9,7 @@
       "default": "./dist/index.js"
     },
     "./styles.css": "./src/styles.css",
+    "./tokens.css": "./src/tokens.css",
     "./tailwind-preset": {
       "types": "./dist/tailwind-preset.d.ts",
       "default": "./dist/tailwind-preset.js"

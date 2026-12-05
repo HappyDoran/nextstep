@@ -11,7 +11,7 @@ description: 브랜드 색·프로젝트 전용 토큰·부품을 바꾸거나, 
 
 - 공통 코어(`src/core/`)는 고치지 않는다. 코어에 없는 것이 필요하면 공통 디자인 시스템 저장소(위치는 에이전트 전역 설정이 알려 준다)에서 고친 뒤 `node <공통 디자인 시스템>/ds.mjs sync packages/design-system/src`로 받는다.
 - 브랜드: primary 기준색 하나를 정하고 `node <공통 디자인 시스템>/ds.mjs brand <#hex>` 출력 8줄을 `src/tokens.css`의 `:root`에 붙인다. 검사가 Light/Dark 대비를 확인한다.
-- 프로젝트 전용 역할·부품은 새 이름으로 `src/tokens.css`·`src/*.tsx`에 더하고, 대비가 필요하면 `tests/tokens.test.mjs`의 `check({ extraPairs })`에 더한다.
+- 프로젝트 전용 역할·부품은 새 이름으로 `src/tokens.css`·`src/*.tsx`에 더하고, 대비가 필요하면 `tests/core.test.mjs`의 `check({ extraPairs })`에 더한다.
 - 글꼴: 한글 서비스는 로컬 Pretendard Variable을 유지한다. 외부 CDN 요청을 만들지 않는다.
 - 결정과 이유는 packages/design-system/README.md 첫 문단에 적는다.
 
