@@ -1,22 +1,22 @@
 ---
 title: 다음 세션 할 일
 kind: handoff
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 ---
 
 # 다음 세션 할 일
 
-다음 세션에서 이어서 할 순서만 적는다. 단계별 상태와 완료 기준은 [백로그](docs/spec/gap-analysis.md)가 소유하므로, 끝낸 항목은 이 문서가 아니라 백로그에 기록하고 이 문서에서는 지운다.
+다음 세션에서 이어서 할 순서만 적는다. 단계별 상태와 완료 기준은 AGENTS.md 문서 맵의 상태 소유 문서([gap-analysis.md](docs/spec/gap-analysis.md))가 가지므로, 끝낸 항목은 그 문서에 기록하고 이 문서에서는 지운다.
 
-## 0. 지금 쓰는 방식 (2026-11-20)
+## 지금 쓰는 방식
 
-홈서버에서 상시 실행 중이다(`https://doran-server.tail70f0b3.ts.net`, docs/DEVELOPMENT.md 설치와 실행). 코드를 바꾸면 push 후 `sh scripts/after-push.sh`(CI 확인 → `home-deploy.sh` → 서버 커밋·서비스·health 확인). 개발 Mac에서도 Tailscale·`doran-server`로 배포된다(2026-12-02 확인, `gh` 2.15 이상 필요). Mac의 launchd 서비스는 지웠으므로 Mac에서는 개발 서버(`pnpm dev`)를 자유롭게 쓴다. 개발 DB는 Mac의 `apps/server/.data`(이전 전 사본)이며 운영 자료와 별개다.
+(2026-11-20 기준) 홈서버에서 상시 실행 중이다(`https://doran-server.tail70f0b3.ts.net`, docs/DEVELOPMENT.md 설치와 실행). 코드를 바꾸면 push 후 `sh scripts/after-push.sh`(CI 확인 → `home-deploy.sh` → 서버 커밋·서비스·health 확인). 개발 Mac에서도 Tailscale·`doran-server`로 배포된다(2026-12-02 확인, `gh` 2.15 이상 필요). Mac의 launchd 서비스는 지웠으므로 Mac에서는 개발 서버(`pnpm dev`)를 자유롭게 쓴다. 개발 DB는 Mac의 `apps/server/.data`(이전 전 사본)이며 운영 자료와 별개다.
 
-## 남은 일 (2026-12-01 정리)
+## 남은 일
 
-배포 상태: 홈서버는 커밋 5130f5a(2026-12-02, 학습용 공고 모으기 홈서버 이전까지, DB 버전 26)이다. `after-push.sh`로 CI·서버 커밋·서비스·health를 확인했고, 홈서버 환경 파일에 `NEXTSTEP_TRAINING_EMAIL`(운영자 계정)을 넣어 API를 재시작했다(사용자 승인, 이전 파일은 `nextstep.env.bak-20261202`). 그 앞 b11f062는 배포 화면(웹 버전 b11f062, 계정 메뉴가 버튼 오른쪽에 붙어 열림)은 2026-12-02 확인했다. 규칙 rules-2026-12-01은 12-01 21시 갱신에서 전체 재판정을 확인했다. 홈서버 공고 분석 모델은 첫 학습 모델 `nextstep-posting`(12-01 09:15 교체). 데스크톱 앱은 f153f32 이후 바뀐 코드가 없어 그때 빌드한 것을 그대로 쓴다(실행기가 Codex 0.172.0·Claude Code 2.1.332 로그인 상태를 보고). Windows 압축 파일은 `apps/desktop/release/NextStep-win-x64.zip`(실행 확인은 Windows 필요, Claude 경로는 Windows에서 아직 쓰지 않음). Mac 예약은 `com.nextstep.distill` 하나(매일 01:55 학습 확인, 명령은 개발 가이드). 12-05 01:55는 명령 이스케이프 오류로 돌지 않아 188b398에서 고쳐 다시 설치했다(검증 기록).
+(2026-12-01 정리) 배포 상태: 홈서버는 커밋 5130f5a(2026-12-02, 학습용 공고 모으기 홈서버 이전까지, DB 버전 26)이다. `after-push.sh`로 CI·서버 커밋·서비스·health를 확인했고, 홈서버 환경 파일에 `NEXTSTEP_TRAINING_EMAIL`(운영자 계정)을 넣어 API를 재시작했다(사용자 승인, 이전 파일은 `nextstep.env.bak-20261202`). 그 앞 b11f062는 배포 화면(웹 버전 b11f062, 계정 메뉴가 버튼 오른쪽에 붙어 열림)은 2026-12-02 확인했다. 규칙 rules-2026-12-01은 12-01 21시 갱신에서 전체 재판정을 확인했다. 홈서버 공고 분석 모델은 첫 학습 모델 `nextstep-posting`(12-01 09:15 교체). 데스크톱 앱은 f153f32 이후 바뀐 코드가 없어 그때 빌드한 것을 그대로 쓴다(실행기가 Codex 0.172.0·Claude Code 2.1.332 로그인 상태를 보고). Windows 압축 파일은 `apps/desktop/release/NextStep-win-x64.zip`(실행 확인은 Windows 필요, Claude 경로는 Windows에서 아직 쓰지 않음). Mac 예약은 `com.nextstep.distill` 하나(매일 01:55 학습 확인, 명령은 개발 가이드). 12-05 01:55는 명령 이스케이프 오류로 돌지 않아 188b398에서 고쳐 다시 설치했다(검증 기록).
 
-### A. 사용자가 직접 확인 (화면·실제 계정이 필요)
+### A. 사용자가 직접 확인 (화면·실제 계정·기기가 필요)
 
 1. Mac을 끈 채 예약 갱신(P1-09·P1-15, 사용자가 Mac을 끌 수 있는 날에 하기로 함 2026-12-01): '로그인 시 자동 실행'을 켜고 21:00 전에 끄고 21:50 넘어 켠다. 앱 자동 실행, 갱신 결과 OS 알림, 알림을 누르면 추천 화면이 열리는지. 그날 갱신은 로컬 모델이 처리하므로 B-1 학습 모델 측정도 함께 한다. 다음 날 새벽 01:55 Mac 예약은 다시 로그인해 둬야 돈다(FileVault).
 2. 데스크톱 앱 나머지(P1-15): Windows 압축 파일 실행(`dist:win` 새 빌드).
