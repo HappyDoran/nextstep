@@ -28,7 +28,7 @@ Next.js App Router·React·Tailwind CSS로 웹을 구현한다. 화면과 공통
 | packages/contracts | 런타임 Zod 계약·공통 타입·상태 구분 | 없음 |
 | packages/design-system | React UI·CSS 토큰·Storybook | 없음 |
 
-앱 사이 직접 import, workspace 밖 상대경로 import, 다른 패키지 src 직접 참조를 금지한다. package exports로만 소비한다. 공통 패키지에 DB·파일·자격정보·외부 수집을 넣지 않는다. 서버에서 UI를 import하지 않는다. 검사는 scripts/check-structure.mjs가 소유한다.
+앱 사이 직접 import, workspace 밖 상대경로 import, 다른 패키지 src 직접 참조를 금지한다. package exports로만 소비한다. 공통 패키지에 DB·파일·자격정보·외부 수집을 넣지 않는다. 서버에서 UI를 import하지 않는다. 허용 그래프의 정답은 structure.config.mjs, 검사는 scripts/check-structure.mjs가 소유한다.
 
 ## 신뢰 경계
 

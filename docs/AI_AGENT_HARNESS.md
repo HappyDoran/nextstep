@@ -48,8 +48,6 @@ skill을 읽었다는 기록을 서비스 데이터나 보고서로 저장하지
 
 ## 자동 검사와 한계
 
-구조 검사는 workspace 의존 그래프·소스 import 경계·도구 진입·skill·agent symlink·규범 문서와 skill·agent의 frontmatter·문서 상대 링크·개인 파일 추적을 검사한다. 검사 구현과 검사 항목의 정답은 scripts/check-structure.mjs, 회귀 검증은 tests/harness가 소유한다. Markdown 본문의 의미·`last_verified`의 진실성·보안의 완전성·역할 쓰기 범위 준수·임의 셸 우회는 검사하지 않으며 리뷰 대상이다.
+구조 검사(`scripts/check-structure.mjs`)는 `structure.config.mjs`의 의존 그래프와 import 경계(NextStep은 `apps/desktop`과 `electron` 런타임 경계 포함), `.claude` symlink, 규범 문서와 skill의 frontmatter(`kind` 값 포함), `버전:` 줄을 가진 기획 문서와 `docs/spec/history` 기록본의 일치, 문서 상대 링크(기록본 제외), 금지 파일 추적을 검사하고 `tests/harness`가 검사 자체의 회귀를 확인한다. 설치 시 `prepare`가 `core.hooksPath`를 `.githooks`로 설정하며 pre-commit은 구조 검사와 harness 테스트, commit-msg는 본문 존재를 검사한다. hook은 우회할 수 있으므로 CI가 있으면 전체 검증을 다시 실행한다. CI는 push와 PR에서 실행하지만 저장소의 required check 설정까지 구성한 것은 아니다.
 
-pnpm install의 prepare가 clone별 core.hooksPath를 .githooks로 설정한다. pre-commit은 구조와 harness 테스트, commit-msg는 변경 이유·검증을 담을 본문 존재 여부를 검사한다. 본문의 진실성·테스트 적절성은 리뷰 대상이다. hooks는 우회 가능하므로 CI도 전체 검증을 실행한다. CI는 push와 PR에서 실행하지만 저장소의 required check 설정까지 구성한 것은 아니다.
-
-PR template은 역할·변경·이유·검증·인계·문서 동기화를 안내한다. 실제 명령과 현재 검증 범위는 docs/DEVELOPMENT.md가 소유한다. 브라우저 검증은 로컬 웹과 API 경로를 확인하며 실제 공고 수집·네이버 조회·운영 예약이나 서명된 macOS 배포를 입증하지 않는다.
+Markdown 본문의 의미·`last_verified`의 진실성·보안의 완전성·역할 쓰기 범위 준수는 검사하지 않으며 리뷰 대상이다. 브라우저 검증은 로컬 웹과 API 경로를 확인하며 실제 공고 수집·네이버 조회·운영 예약이나 서명된 macOS 배포를 입증하지 않는다. 실제 명령과 현재 검증 범위는 docs/DEVELOPMENT.md가 소유한다.
