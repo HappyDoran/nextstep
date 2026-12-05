@@ -1,12 +1,12 @@
 ---
 title: 개발 가이드
 kind: guide
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 ---
 
-# NextStep 개발 가이드
+# 개발 가이드
 
-현재 구현 범위, 설치와 실행, 환경과 데이터, 검증 명령을 소유한다. 서비스 소개는 [README](../README.md), 요구·완료 조건은 [서비스 기획서](spec/기획서.md), 데이터·작업·보호 설계는 [기술 설계](spec/기술설계.md)가 소유한다.
+현재 구현 범위, 설치와 실행, 환경과 데이터, 검증 명령을 소유한다. 서비스 소개는 [README](../README.md), 요구·완료 조건은 [서비스 기획서](spec/기획서.md), 데이터·작업·보호 설계는 [기술 설계](spec/기술설계.md), 기술 책임은 [TECH_RULES.md](../TECH_RULES.md), 작업 지원 체계는 [AI_AGENT_HARNESS.md](AI_AGENT_HARNESS.md)가 소유한다.
 
 ## 현재 구현 범위
 

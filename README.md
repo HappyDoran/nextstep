@@ -96,10 +96,13 @@
 
 <img src="https://img.shields.io/badge/pnpm-F69220?style=for-the-badge&logo=pnpm&logoColor=white"> <img src="https://img.shields.io/badge/turborepo-EF4444?style=for-the-badge&logo=turborepo&logoColor=white"> <img src="https://img.shields.io/badge/playwright-2EAD33?style=for-the-badge&logo=playwright&logoColor=white"> <img src="https://img.shields.io/badge/ubuntu-E95420?style=for-the-badge&logo=ubuntu&logoColor=white"> <img src="https://img.shields.io/badge/tailscale-242424?style=for-the-badge&logo=tailscale&logoColor=white">
 
-## 개발 문서
+## 개발
+
+실행·검증·환경 변수·현재 구현 범위는 [개발 가이드](docs/DEVELOPMENT.md), 작업 규칙은 [AGENTS.md](AGENTS.md)를 따른다. 문서별 내용:
 
 - [개발 가이드](docs/DEVELOPMENT.md): 설치와 실행, 명령, 환경과 데이터, 검증, 세부 구현 범위
-- [서비스 기획서](docs/spec/기획서.md): 요구·범위·완료 조건
+- [기획서](docs/spec/기획서.md): 요구·범위·완료 조건
 - [기술 설계](docs/spec/기술설계.md): 데이터·작업·보호 설계
-- [백로그](docs/spec/gap-analysis.md): 구현 순서와 진행 상태
+- [현재 상태와 백로그](docs/spec/gap-analysis.md): 구현 순서와 진행 상태
+- [검증 기록](docs/spec/검증기록.md): 출처·모델·실제 흐름 검증 결과
 - [기술 규칙](TECH_RULES.md)·[에이전트 작업 규칙](AGENTS.md): 기술 선택과 작업 규칙
