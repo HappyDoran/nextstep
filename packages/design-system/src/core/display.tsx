@@ -1,7 +1,7 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from 'lucide-react';
 
-import { focus, join } from './controls.js';
+import { focus, join } from './classes.js';
 
 /** 둥근 표시. tone에 색 클래스(예: 'bg-success-muted text-success')를 주면 그 색, 없으면 회색. */
 export function Tag({ tone, className, children }: PropsWithChildren<{ tone?: string | undefined; className?: string }>) {

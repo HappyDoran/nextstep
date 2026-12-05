@@ -1,14 +1,15 @@
 {
   "name": "design-system-core",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "files": {
     "Core.stories.tsx": "ddd7ca901911b3b38e09f894e8949661006643d7127c972173845606b359b59e",
     "check.mjs": "5cb13dc5fe3a582c9390b4cacbe45b251914c4dcae523a149fdeddb22d12bcc8",
-    "controls.tsx": "5a33d945e664ebed4a508d60c40d0354e13946c65b3891847537512a3c5a6f02",
-    "display.tsx": "7b644d1a1a94e7c9bc246d17f846b2ad8622240ed2767676430863a2e14443bb",
-    "index.ts": "90389e9ac10d4624906f0efd037e0faa44968339b17c0b0be165de4d0c1ff26b",
+    "classes.ts": "3cef71585a6f5ea33e254b81ca1ce5aac7675a740ce65a142a5e2c3d9f536f42",
+    "controls.tsx": "13d9c5e1dadae8853add8060866966479409fa6b3d6308c752ad19e4fe25410a",
+    "display.tsx": "8d38b4dbc669d74aa1af0f22b383871c3da7db6d6ed28897da358fc256c88f0f",
+    "index.ts": "fd76bcdaf7003c4002bea585dc48843037447abdc7f10cbf4277ebd382873391",
     "mobile.css": "91ae4c483481f15880e99252ad40711b911878b54ff59e7c8a97ced297d5359c",
-    "overlay.tsx": "d87936a24e58ece88e4ec7ad56c2b1bd62618dfbb128ee9c173294cb91b97121",
+    "overlay.tsx": "4aed9fb2622be59c8637aef5639f27fcf71a683ec5446b35bf89de9c9179c323",
     "primitives.css": "1505972f7d165ce9222ad42f876ee3f348603901cd622a746a925fd667edb540",
     "tailwind-preset.ts": "4d5b376b5179243f00c78fa09b4e996b0b1843be329f3b923e0bc967beb6e1e2",
     "tokens.css": "4855a88eb6141f373782f75620275de05e5b1675c0508db64db08d9893afa151"

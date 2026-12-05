@@ -3,8 +3,7 @@
 import { ChevronDown, LoaderCircle, Upload } from 'lucide-react';
 import { useId, useState, type ButtonHTMLAttributes, type DragEvent, type KeyboardEvent, type InputHTMLAttributes, type PropsWithChildren, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
-export const focus = 'focus-visible:outline focus-visible:outline-focus focus-visible:outline-ring focus-visible:outline-offset-focus';
-export const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' ');
+import { focus, join } from './classes.js';
 
 const buttonVariant = {
   primary: 'border-primary bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-active',
