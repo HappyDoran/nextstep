@@ -126,10 +126,13 @@ export function FileInput({ title, hint, accept, busy = false, disabled = false,
   </div>;
 }
 
-/** 하나만 고르는 보기 전환(상태별/회사별). 같은 자리의 내용 묶음을 바꾸면 Tabs. */
+/**
+ * 하나만 고르는 보기 전환(상태별/회사별). 같은 자리의 내용 묶음을 바꾸면 Tabs.
+ * 선택 = 연한 secondary 면 + primary 테두리 + 굵게(주 버튼처럼 꽉 찬 면을 쓰지 않음), 비선택 = 카드 면 + 본문 글자(비활성처럼 흐리게 하지 않음).
+ */
 export function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: readonly { value: T; label: ReactNode }[]; value: T; onChange: (value: T) => void }) {
   return <div role="group" aria-label={label} className="inline-flex flex-wrap gap-1.5">
-    {options.map(option => <button key={option.value} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)} className={join('h-control-sm cursor-pointer rounded-full border px-4 text-body-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 duration-fast motion-reduce:transition-none', option.value === value ? 'border-foreground bg-foreground font-semibold text-background' : 'border-border-strong bg-card text-muted-foreground hover:enabled:bg-muted', focus)}>{option.label}</button>)}
+    {options.map(option => <button key={option.value} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)} className={join('h-control-sm cursor-pointer rounded-full border px-4 text-body-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 duration-fast motion-reduce:transition-none', option.value === value ? 'border-primary bg-secondary font-semibold text-secondary-foreground' : 'border-border-strong bg-card text-foreground hover:enabled:bg-muted', focus)}>{option.label}</button>)}
   </div>;
 }
 

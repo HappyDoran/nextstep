@@ -53,6 +53,8 @@ export const PAIRS = [
   ['foreground', 'surface-hover', 4.5], ['foreground', 'surface-pressed', 4.5],
   ['destructive-foreground', 'destructive-hover', 4.5],
   ['input', 'card', 3], ['foreground-subtle', 'card', 3],
+  // 선택 표시(Segmented·OptionChip·CheckChip)는 연한 secondary 면이 카드와 거의 같아 primary 테두리가 구분을 맡는다(바깥 면과 안쪽 secondary 면 둘 다).
+  ['primary', 'card', 3], ['primary', 'background', 3], ['primary', 'secondary', 3],
   ...['card', 'popover', 'secondary', 'accent'].map(r => [`${r}-foreground`, r, 4.5]),
   ['highlight', 'highlight-muted', 4.5],
 ];

@@ -1,10 +1,10 @@
 {
-  "name": "common-design-system",
-  "version": "1.1.1",
+  "name": "design-system-core",
+  "version": "1.2.2",
   "files": {
     "Core.stories.tsx": "ddd7ca901911b3b38e09f894e8949661006643d7127c972173845606b359b59e",
-    "check.mjs": "d6395dd4bf119bb93d9a3b3152cd40e27b9c8c54be1f82f91a8550c9f4e79323",
-    "controls.tsx": "fbbb7ad27400054805dd18c536399a4faa645c5f87f38b4bdb614b9b76f57958",
+    "check.mjs": "5cb13dc5fe3a582c9390b4cacbe45b251914c4dcae523a149fdeddb22d12bcc8",
+    "controls.tsx": "5a33d945e664ebed4a508d60c40d0354e13946c65b3891847537512a3c5a6f02",
     "display.tsx": "7b644d1a1a94e7c9bc246d17f846b2ad8622240ed2767676430863a2e14443bb",
     "index.ts": "90389e9ac10d4624906f0efd037e0faa44968339b17c0b0be165de4d0c1ff26b",
     "mobile.css": "91ae4c483481f15880e99252ad40711b911878b54ff59e7c8a97ced297d5359c",
