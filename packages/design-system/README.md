@@ -4,14 +4,28 @@ NextStep의 브랜드 색상은 인디고이며 기본색은 #4F46E5로 선택�
 
 ## 값과 사용처
 
-디자인 기초는 공통 디자인 시스템(`~/Personal/common-design-system`)의 **코어**를 받아 쓰고, NextStep 전용 값·부품만 이 패키지가 소유한다(2026-12-02부터, 받은 버전은 `src/core/manifest.json`).
+디자인 기초는 공통 디자인 시스템(이 저장소와 같은 폴더의 `../common-design-system`)의 **코어**를 받아 쓰고, NextStep 디자인 시스템(전용 값·부품·로고·Figma 전용 부품·코어 받기 절차)은 이 패키지가 소유한다(2026-12-02부터, 2026-12-05에 공통 저장소에 남아 있던 NextStep 설정과 Figma 부품까지 옮김. 받은 버전은 `src/core/manifest.json`). 공통 저장소는 NextStep을 기억하지 않는다.
 
-- `src/core/`: 공통 코어 복사본(원시·의미 토큰, 터치 밀도, Tailwind preset, 공통 컴포넌트, 검사기 `check.mjs`, 버전·해시 `manifest.json`). **이 폴더는 고치지 않는다.** 공통 저장소에서 고치고 `node ds.mjs sync nextstep`으로 받는다. 직접 고치면 토큰 테스트가 실패한다. 버전별 변경과 반영 시 할 일은 공통 저장소 CHANGELOG.md가 소유한다.
+- `src/core/`: 공통 코어 복사본(원시·의미 토큰, 터치 밀도, Tailwind preset, 공통 컴포넌트, 검사기 `check.mjs`, 버전·해시 `manifest.json`). **이 폴더는 고치지 않는다.** 공통 저장소에서 고치고 아래 "공통 코어 받기·Figma" 명령으로 받는다. 직접 고치면 토큰 테스트가 실패한다. 버전별 변경과 반영 시 할 일은 공통 저장소 CHANGELOG.md가 소유한다.
 - `src/tokens.css`: NextStep 값. 브랜드(인디고) `--ds-palette-brand-*` 단계, 앱 틀 치수(`rail-width`·`header-height`·`statusbar-height`), 추천 분류 색 별칭. 공통 토큰은 brand 단계 외에는 덮어쓰지 않고, 새 역할은 새 이름으로 더한다.
 - 테마: Light가 기본이며 `data-ds-theme="dark"` 범위에서 값을 바꾼다. 웹은 첫 그리기 전에 운영체제 설정(prefers-color-scheme)을 읽어 `<html data-ds-theme>`를 정하고 설정이 바뀌면 따라간다(2026-11-19). 앱 안 테마 전환은 없다. Dark에서만 다른 색이 필요하면 `[[data-ds-theme=dark]_&]:` 변형을 쓴다.
 - `src/styles.css`: 로컬 Pretendard Variable → 코어 토큰 → NextStep 토큰을 불러오는 전역 진입점. 컴포넌트·타입·아이콘 CSS 클래스는 정의하지 않는다.
 - `src/tailwind-preset.ts`: 코어 preset(`presets: [core]`) 위에 분류 색·앱 틀 간격만 더한다.
 - `src/Foundations.stories.tsx`: 기초 항목의 시각 확인.
+- `src/ds.json`: 공통 도구가 읽는 NextStep 설정(이름, Figma 로고, 아이콘을 찾을 소스 폴더, Figma 전용 부품 파일, Figma 이름→코드 이름 별칭 `ClassTag`→`ClassLabel`).
+- `figma/logo.svg`: Figma Cover 로고. `figma/parts.js`: NextStep 전용 Figma 부품(ClassTag·Row·Lane·PageHeader·NavItem·StatusBar). 모듈이 아니라 공통 Figma 플러그인 안에 붙어 실행되는 조각이라 ESLint 대상에서 뺐다. 공통 플러그인 도우미가 바뀌면 이 파일을 고친다.
+
+### 공통 코어 받기·Figma
+
+저장소 루트에서 실행한다(공통 저장소가 `../common-design-system`에 clone되어 있어야 한다).
+
+```sh
+node ../common-design-system/ds.mjs sync packages/design-system/src    # 코어 받기 → 아래 "확인" 검증 → 이 저장소에 커밋
+node ../common-design-system/ds.mjs check packages/design-system/src   # 받은 코어 검사·버전 뒤처짐 확인
+node ../common-design-system/ds.mjs build packages/design-system/src   # Figma 플러그인(공통+NextStep 프리셋) 생성
+```
+
+Figma는 "NextStep Design System" 파일에서 공통 플러그인(Plugins → Development → Common Design System)을 열고 `NextStep` 프리셋으로 생성한다. 플러그인 설치·생성 결과는 공통 저장소 README "Figma"를 따른다.
 
 웹에서 `@nextstep/design-system/styles.css`를 한 번 불러온다. Tailwind에는 `@nextstep/design-system/tailwind-preset`을 연결한다. 제품 색상은 원시 팔레트가 아니라 의미 토큰으로 소비한다. 서버 상태·API·도메인 판정은 이 패키지에 넣지 않는다.
 

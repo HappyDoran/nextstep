@@ -1,0 +1,13 @@
+{
+  "key": "nextstep",
+  "name": "NextStep",
+  "logo": "../figma/logo.svg",
+  "icons": [
+    "../../../apps",
+    "../../../packages"
+  ],
+  "figmaParts": "../figma/parts.js",
+  "codeAlias": {
+    "ClassTag": "ClassLabel"
+  }
+}
