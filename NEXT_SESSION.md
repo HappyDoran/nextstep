@@ -10,7 +10,7 @@ last_verified: 2026-12-06
 
 ## 지금 쓰는 방식
 
-(2026-11-20 기준) 홈서버에서 상시 실행 중이다(`https://doran-server.tail70f0b3.ts.net`, docs/DEVELOPMENT.md 설치와 실행). 코드를 바꾸면 push 후 `sh scripts/after-push.sh`(CI 확인 → `home-deploy.sh` → 서버 커밋·서비스·health 확인). 개발 Mac에서도 Tailscale·`doran-server`로 배포된다(2026-12-02 확인, `gh` 2.15 이상 필요). Mac의 launchd 서비스는 지웠으므로 Mac에서는 개발 서버(`pnpm dev`)를 자유롭게 쓴다. 개발 DB는 Mac의 `apps/server/.data`(이전 전 사본)이며 운영 자료와 별개다.
+(2026-11-20 기준) 홈서버에서 상시 실행 중이다(`https://doran-server.tail70f0b3.ts.net`, 2026-12-07부터 Tailscale Funnel로 인터넷 공개, docs/DEVELOPMENT.md 설치와 실행). 코드를 바꾸면 push 후 `sh scripts/after-push.sh`(CI 확인 → `home-deploy.sh` → 서버 커밋·서비스·health 확인). 개발 Mac에서도 Tailscale·`doran-server`로 배포된다(2026-12-02 확인, `gh` 2.15 이상 필요). Mac의 launchd 서비스는 지웠으므로 Mac에서는 개발 서버(`pnpm dev`)를 자유롭게 쓴다. 개발 DB는 Mac의 `apps/server/.data`(이전 전 사본)이며 운영 자료와 별개다.
 
 ## 남은 일
 
@@ -29,7 +29,7 @@ last_verified: 2026-12-06
 
 ### C. 나중에 (필요해지면)
 
-- 지인 초대(P1-09·P1-17): Tailscale로 홈서버 기기를 공유하고 데스크톱 앱 또는 웹 주소를 전달한다. 로그인·초대 코드 흐름은 끝났다.
+- 지인 초대(P1-09·P1-17): 웹 주소(또는 데스크톱 앱)를 전달하고 초대 코드를 준다. 2026-12-07 인터넷 공개로 Tailscale 기기 공유는 필요 없다. 로그인·초대 코드 흐름은 끝났다.
 - 지원자 추출은 갱신마다 1회 호출이다. 부담되면 서류별 저장을 검토한다(P1-04).
 - GTX 950M 인식(NVIDIA 580 계열 드라이버, 노트북 앞에서 Secure Boot 키 등록, 사용자 결정 2026-11-19).
 - 보류한 사용 편의 항목(백로그 P1-18 보류 목록)은 사용자 결정이 있을 때.
