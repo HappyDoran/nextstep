@@ -74,7 +74,7 @@ function createWindow() {
   void window.loadURL(service.href);
 }
 
-// 로드가 실패하면(인터넷이 끊겼거나 서버가 응답하지 않을 때) 창은 오류 페이지에 남는다. 불러오는 중이 아니면 다시 연다.
+// 로드가 실패하면(로그인 직후 네트워크 연결 전, 서버 무응답 등) 창은 오류 페이지에 남는다. 불러오는 중이 아니면 다시 연다.
 // 성공하면 did-finish-load가 바로 결과를 다시 읽는다.
 function reloadIfOffService() {
   if (!loadFailed || window!.webContents.isLoading()) return loadFailed;
