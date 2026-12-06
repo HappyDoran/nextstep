@@ -13,7 +13,7 @@ import { runners, type Claim, type CodexStatus, type Provider } from './runner.j
 const POLL_MS = 60_000;
 const mac = process.platform === 'darwin';
 const PARTITION = 'persist:nextstep';
-// 설치 앱의 기본 서비스 주소(홈서버 Tailscale HTTPS). 개발 실행(pnpm dev)은 같은 컴퓨터의 개발 서버가 기본이다.
+// 설치 앱의 기본 서비스 주소(홈서버 공개 HTTPS). 개발 실행(pnpm dev)은 같은 컴퓨터의 개발 서버가 기본이다.
 const HOME_SERVER = 'https://doran-server.tail70f0b3.ts.net';
 type Settings = { webUrl?: string; lastNotifiedId?: string };
 
@@ -65,16 +65,16 @@ function createWindow() {
     loadFailed = true;
     status = '서비스에 연결하지 못함';
     updateTray();
-    // 빈 창만 남지 않게 이유를 알린다(초대 사용자는 Tailscale 연결이 먼저다).
+    // 빈 창만 남지 않게 이유를 알린다(인터넷이 끊겼거나 서버가 응답하지 않을 때).
     // 창에 붙인다: 창 없는 대화상자는 macOS에서 앱 전체를 멈춰 1분 조회(다시 열기)까지 막는다.
-    if (window && (window.isVisible() || !app.getLoginItemSettings().wasOpenedAtLogin)) void dialog.showMessageBox(window, { type: 'warning', message: '서비스에 연결하지 못했습니다.', detail: `${service.host}에 연결되지 않습니다. Tailscale 연결을 확인한 뒤 보기 > 새로고침을 누르세요.` });
+    if (window && (window.isVisible() || !app.getLoginItemSettings().wasOpenedAtLogin)) void dialog.showMessageBox(window, { type: 'warning', message: '서비스에 연결하지 못했습니다.', detail: `${service.host}에 연결되지 않습니다. 인터넷 연결을 확인한 뒤 보기 > 새로고침을 누르세요.` });
   });
   // 창 닫기는 숨기기다. 종료는 아이콘 메뉴의 '종료'로만 한다.
   window.on('close', event => { if (!quitting) { event.preventDefault(); window?.hide(); app.dock?.hide(); } });
   void window.loadURL(service.href);
 }
 
-// 로드가 실패하면(로그인 직후 Tailscale 연결 전 등) 창은 오류 페이지에 남는다. 불러오는 중이 아니면 다시 연다.
+// 로드가 실패하면(로그인 직후 네트워크 연결 전, 서버 무응답 등) 창은 오류 페이지에 남는다. 불러오는 중이 아니면 다시 연다.
 // 성공하면 did-finish-load가 바로 결과를 다시 읽는다.
 function reloadIfOffService() {
   if (!loadFailed || window!.webContents.isLoading()) return loadFailed;
