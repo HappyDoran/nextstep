@@ -19,22 +19,12 @@ import { createMailHandler } from './mail/sync.js';
 import { naverBackfill, naverBodies, naverSource, type MailBodySource, type MailSource } from './mail/naver.js';
 import { interpretMail } from './prompts/mail.js';
 
-const SECURITY_HEADERS = {
-  'strict-transport-security': 'max-age=31536000',
-  'x-content-type-options': 'nosniff',
-  'referrer-policy': 'strict-origin-when-cross-origin',
-  'x-frame-options': 'DENY',
-  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
-};
-
 export function createApp(databasePath: string, options: { secureCookie?: boolean; worker?: boolean; scheduleHour?: number; mailSource?: MailSource; mailBodies?: MailBodySource } = {}) {
   const db = openDatabase(databasePath);
   // 원본 파일은 DB 옆 비공개 디렉터리에 둔다(Git 제외 경로).
   const filesDir = join(dirname(databasePath), 'files');
   // 개인 자료를 로그에 남기지 않는다. 관측 이벤트는 별도 허용 목록으로 추가한다.
   const app = Fastify({ logger: false, bodyLimit: 1024 * 1024 });
-  // 기본 보안 헤더: 웹(next.config.ts)과 같은 값. API는 127.0.0.1 전용이지만 웹이 응답을 옮길 때를 대비해 둔다.
-  app.addHook('onRequest', async (_request, reply) => { reply.headers(SECURITY_HEADERS); });
   app.get('/health', async () => {
     const version = db.prepare('PRAGMA user_version').get() as { user_version: number };
     return healthSchema.parse({ service: 'nextstep', status: 'ok', database: 'ready', schemaVersion: version.user_version });

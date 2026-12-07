@@ -49,7 +49,7 @@ sudo chown -R nextstep:nextstep /srv/nextstep/data
 sudo chmod 700 /srv/nextstep/data
 # 2) 실행 계정·명령을 바꾸는 drop-in(기존 격리 drop-in은 그대로 둔다)
 sudo mkdir -p /etc/systemd/system/nextstep-api.service.d /etc/systemd/system/nextstep-web.service.d
-printf '[Service]\nUser=nextstep\nGroup=nextstep\nWorkingDirectory=/srv/nextstep/app/apps/server\nExecStart=\nExecStart=/srv/nextstep/bin/node dist/main.js\n' | sudo tee /etc/systemd/system/nextstep-api.service.d/20-user.conf
+printf '[Service]\nUser=nextstep\nGroup=nextstep\nEnvironment=NEXTSTEP_DB_PATH=/srv/nextstep/data/nextstep.sqlite\nWorkingDirectory=/srv/nextstep/app/apps/server\nExecStart=\nExecStart=/srv/nextstep/bin/node dist/main.js\n' | sudo tee /etc/systemd/system/nextstep-api.service.d/20-user.conf
 printf '[Service]\nUser=nextstep\nGroup=nextstep\nWorkingDirectory=/srv/nextstep/app/apps/web\nExecStart=\nExecStart=/srv/nextstep/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3100\n' | sudo tee /etc/systemd/system/nextstep-web.service.d/20-user.conf
 sudo systemctl daemon-reload
 sudo systemctl start nextstep-api nextstep-web
@@ -58,7 +58,7 @@ ps -o user=,cmd= -C node | grep -E 'dist/main.js|next start'
 curl -fsS 127.0.0.1:4100/health && id nextstep
 ```
 
-`/srv/nextstep/app`은 다른 사용자가 읽을 수 있어야 한다(기본 umask 022면 그대로 된다. 아니면 `chmod -R o+rX /srv/nextstep/app /srv/nextstep/bin`). 웹이 `.next/cache`에 쓰지 못한다는 기록이 `journalctl -u nextstep-web`에 나오면 알려 준다(지금 화면은 이미지 최적화를 쓰지 않아 쓰지 않는다). 배포 계정의 재시작 권한(`sudo -n systemctl restart nextstep-api|nextstep-web`)은 바뀌지 않는다. 공통 백업은 root로 돌아 소유자와 상관없지만, 백업에서 되살린 파일은 root 소유가 되므로 복구 뒤 `sudo chown -R nextstep:nextstep /srv/nextstep/data`를 실행한다(기술 설계의 복구 절차).
+`/srv/nextstep/app`은 다른 사용자가 읽을 수 있어야 한다(기본 umask 022면 그대로 된다. 아니면 `chmod -R o+rX /srv/nextstep/app /srv/nextstep/bin`). 웹이 `.next/cache`에 쓰지 못한다는 기록이 `journalctl -u nextstep-web`에 나오면 알려 준다(지금 화면은 이미지 최적화를 쓰지 않아 쓰지 않는다). 배포 계정의 재시작 권한(`sudo -n systemctl restart nextstep-api|nextstep-web`)은 바뀌지 않는다. 공통 백업은 root로 돌아 소유자와 상관없지만, 백업에서 되살린 파일은 root 소유가 되므로 복구 뒤 `sudo chown -R nextstep:nextstep /srv/nextstep/data`를 실행한다(기술 설계의 복구 절차). API drop-in은 DB 경로를 직접 정해, 환경 파일에 값이 없거나 상대 경로여도 작업 폴더 아래 빈 새 DB로 뜨지 않게 한다. 전환 뒤 배포 계정은 data를 읽지 못하므로 예비 초대 코드 발급처럼 운영 DB를 여는 명령은 실행 계정으로 돌린다: `cd /srv/nextstep/app/apps/server && sudo -u nextstep env NEXTSTEP_DB_PATH=/srv/nextstep/data/nextstep.sqlite /srv/nextstep/bin/node dist/invite.js`.
 
 되돌리기: `sudo rm /etc/systemd/system/nextstep-api.service.d/20-user.conf /etc/systemd/system/nextstep-web.service.d/20-user.conf && sudo systemctl daemon-reload && sudo chown -R kirin2211:kirin2211 /srv/nextstep/data && sudo systemctl restart nextstep-api nextstep-web`. 계정은 남겨도 되고 지우려면 `sudo userdel nextstep`.
 
@@ -156,7 +156,7 @@ pnpm test:e2e
 
 브라우저 테스트는 3100·4100을 독점하며 기존 서버를 재사용하지 않는다. 먼저 `pnpm build`를 완료한다. E2E의 503 응답은 오류 표시 검증을 위한 모의 실패다. DB 영속성 테스트는 임시 파일을 사용하고 종료 후 지운다. 실제 외부 연동을 검증하지 않는다.
 
-CI는 설치·전체 검사·Chromium E2E를 수행한다. CI 성공과 브랜치 보호 설정은 별개다. 의존성 감시(`.github/workflows/audit.yml`)는 매주 월요일과 `pnpm-lock.yaml`이 바뀐 푸시마다 `pnpm audit --prod --audit-level=high`를 돌리고, 실패하면 GitHub가 저장소 소유자에게 알린다(로컬에서도 같은 명령으로 확인).
+CI는 설치·전체 검사·Chromium E2E를 수행한다. CI 성공과 브랜치 보호 설정은 별개다. 의존성 감시(`.github/workflows/audit.yml`)는 매주 월요일과 `pnpm-lock.yaml`이 바뀐 푸시마다 `pnpm audit --prod --audit-level=high`를 돌리고, 실패하면 GitHub가 알린다(예약 실행 실패는 cron 줄을 마지막으로 고친 사람에게 간다, 로컬에서도 같은 명령으로 확인).
 
 ## 다음 작업
 

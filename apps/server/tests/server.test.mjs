@@ -19,9 +19,6 @@ test('HTTP 준비 응답과 파일 DB 재시작·마이그레이션 재실행', 
       const res = await app.inject({ method: 'GET', url: '/health' });
       assert.equal(res.statusCode, 200);
       assert.deepEqual(res.json(), { service: 'nextstep', status: 'ok', database: 'ready', schemaVersion: 26 });
-      assert.equal(res.headers['strict-transport-security'], 'max-age=31536000');
-      assert.equal(res.headers['x-content-type-options'], 'nosniff');
-      assert.equal(res.headers['referrer-policy'], 'strict-origin-when-cross-origin');
       assert.equal((await app.inject('/users')).statusCode, 404);
       const malformed = await app.inject({ method: 'POST', url: '/echo', headers: { 'content-type': 'application/json' }, payload: '{' });
       assert.equal(malformed.statusCode, 400);
