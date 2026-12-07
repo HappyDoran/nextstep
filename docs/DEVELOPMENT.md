@@ -58,9 +58,9 @@ ps -o user=,cmd= -C node | grep -E 'dist/main.js|next start'
 curl -fsS 127.0.0.1:4100/health && id nextstep
 ```
 
-`/srv/nextstep/app`은 다른 사용자가 읽을 수 있어야 한다(기본 umask 022면 그대로 된다. 아니면 `chmod -R o+rX /srv/nextstep/app /srv/nextstep/bin`). 웹이 `.next/cache`에 쓰지 못한다는 기록이 `journalctl -u nextstep-web`에 나오면 알려 준다(지금 화면은 이미지 최적화를 쓰지 않아 쓰지 않는다). 배포 계정의 재시작 권한(`sudo -n systemctl restart nextstep-api|nextstep-web`)은 바뀌지 않는다. 공통 백업은 root로 돌아 소유자와 상관없다.
+`/srv/nextstep/app`은 다른 사용자가 읽을 수 있어야 한다(기본 umask 022면 그대로 된다. 아니면 `chmod -R o+rX /srv/nextstep/app /srv/nextstep/bin`). 웹이 `.next/cache`에 쓰지 못한다는 기록이 `journalctl -u nextstep-web`에 나오면 알려 준다(지금 화면은 이미지 최적화를 쓰지 않아 쓰지 않는다). 배포 계정의 재시작 권한(`sudo -n systemctl restart nextstep-api|nextstep-web`)은 바뀌지 않는다. 공통 백업은 root로 돌아 소유자와 상관없지만, 백업에서 되살린 파일은 root 소유가 되므로 복구 뒤 `sudo chown -R nextstep:nextstep /srv/nextstep/data`를 실행한다(기술 설계의 복구 절차).
 
-되돌리기: `sudo rm /etc/systemd/system/nextstep-{api,web}.service.d/20-user.conf && sudo systemctl daemon-reload && sudo chown -R kirin2211:kirin2211 /srv/nextstep/data && sudo systemctl restart nextstep-api nextstep-web`. 계정은 남겨도 되고 지우려면 `sudo userdel nextstep`.
+되돌리기: `sudo rm /etc/systemd/system/nextstep-api.service.d/20-user.conf /etc/systemd/system/nextstep-web.service.d/20-user.conf && sudo systemctl daemon-reload && sudo chown -R kirin2211:kirin2211 /srv/nextstep/data && sudo systemctl restart nextstep-api nextstep-web`. 계정은 남겨도 되고 지우려면 `sudo userdel nextstep`.
 
 홈서버를 쓸 수 없을 때만 Mac에서 launchd로 띄운다(`pnpm build` 후 `sh scripts/mac-service.sh install`, `restart`·`uninstall`, 로그 `~/Library/Logs/nextstep/`). 홈서버와 동시에 켜면 예약 처리가 두 곳에서 돌므로 함께 쓰지 않는다.
 
