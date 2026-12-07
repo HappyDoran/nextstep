@@ -88,7 +88,15 @@ const bucket = (key: string) => parseInt(createHash('sha256').update(key).digest
 /** 1. 홈서버 표본 내려받기. 같은 공고(입력 같음)를 여러 사용자가 받았으면 하나로 합친다. */
 function exportSamples(): Sample[] {
   // data 소유자가 전용 실행 계정(nextstep)이면 그 계정으로 읽는다(sudoers 한 줄과 같은 명령, docs/DEVELOPMENT.md). 되돌려 계정만 남으면 배포 계정으로 읽는다.
-  const out = ssh(`$([ "$(stat -c %U $(dirname ${REMOTE_DB}))" = nextstep ] && echo sudo -n -u nextstep) /usr/bin/sqlite3 -readonly -json ${REMOTE_DB} "SELECT input, codex, claude, local, local_model FROM ai_samples WHERE version = '${REQUIREMENTS_PROMPT_VERSION}' ORDER BY updated_at"`);
+  // -safe: sudoers가 뒤 인자를 *로 열어 두므로 .shell·.system·확장 불러오기 같은 명령을 막는다.
+  let out: string;
+  try {
+    out = ssh(`$([ "$(stat -c %U $(dirname ${REMOTE_DB}))" = nextstep ] && echo sudo -n -u nextstep) /usr/bin/sqlite3 -readonly -json -safe ${REMOTE_DB} "SELECT input, codex, claude, local, local_model FROM ai_samples WHERE version = '${REQUIREMENTS_PROMPT_VERSION}' ORDER BY updated_at"`);
+  } catch (error) {
+    const message = (error as Error).message;
+    if (message.includes('sudo:')) throw new Error(`실행 계정(nextstep)으로 표본을 읽지 못했다. 홈서버 /etc/sudoers.d/nextstep-distill이 docs/DEVELOPMENT.md 「서비스 전용 실행 계정」 1단계의 sudoers 줄과 같은지 확인한다. ${message}`);
+    throw error;
+  }
   const rows = (out.trim() ? JSON.parse(out) : []) as { input: string; codex: string | null; claude: string | null; local: string | null; local_model: string | null }[];
   const byKey = new Map<string, Sample>();
   for (const r of rows) {

@@ -50,11 +50,11 @@ sudo systemctl stop nextstep-api nextstep-web
 sudo chown -R nextstep:nextstep /srv/nextstep/data
 sudo chmod 700 /srv/nextstep/data
 # 운영자 Mac의 pnpm distill은 배포 계정으로 학습 표본을 읽기 전용으로 받으므로 그 명령만 실행 계정으로 허용한다
-echo 'kirin2211 ALL=(nextstep) NOPASSWD: /usr/bin/sqlite3 -readonly -json /srv/nextstep/data/nextstep.sqlite *' | sudo tee /etc/sudoers.d/nextstep-distill && sudo chmod 440 /etc/sudoers.d/nextstep-distill && sudo visudo -cf /etc/sudoers.d/nextstep-distill
+echo 'kirin2211 ALL=(nextstep) NOPASSWD: /usr/bin/sqlite3 -readonly -json -safe /srv/nextstep/data/nextstep.sqlite *' | sudo tee /etc/sudoers.d/nextstep-distill && sudo chmod 440 /etc/sudoers.d/nextstep-distill && sudo visudo -cf /etc/sudoers.d/nextstep-distill
 # 2) 실행 계정·명령을 바꾸는 drop-in(기존 격리 drop-in은 그대로 둔다)
 sudo mkdir -p /etc/systemd/system/nextstep-api.service.d /etc/systemd/system/nextstep-web.service.d
 printf '[Service]\nUser=nextstep\nGroup=nextstep\nEnvironment=NEXTSTEP_DB_PATH=/srv/nextstep/data/nextstep.sqlite\nWorkingDirectory=/srv/nextstep/app/apps/server\nExecStart=\nExecStart=/srv/nextstep/bin/node dist/main.js\n' | sudo tee /etc/systemd/system/nextstep-api.service.d/20-user.conf
-printf '[Service]\nUser=nextstep\nGroup=nextstep\nWorkingDirectory=/srv/nextstep/app/apps/web\nExecStart=\nExecStart=/srv/nextstep/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3100\n' | sudo tee /etc/systemd/system/nextstep-web.service.d/20-user.conf
+printf '[Service]\nUser=nextstep\nGroup=nextstep\nEnvironment=NEXT_TELEMETRY_DISABLED=1\nWorkingDirectory=/srv/nextstep/app/apps/web\nExecStart=\nExecStart=/srv/nextstep/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3100\n' | sudo tee /etc/systemd/system/nextstep-web.service.d/20-user.conf
 sudo systemctl daemon-reload
 sudo systemctl start nextstep-api nextstep-web
 # 3) 확인: 두 서비스 사용자 nextstep, health 정상, 계정에 sudo·docker 그룹 없음
