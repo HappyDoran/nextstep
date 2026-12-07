@@ -11,6 +11,8 @@ const google = 'http://127.0.0.1:4199';
 const serverEnv = {
   NEXTSTEP_DB_PATH: process.env.NEXTSTEP_E2E_DB, NEXTSTEP_OLLAMA_URL: 'http://127.0.0.1:9', NEXTSTEP_OLLAMA_MODEL: 'qwen3:1.7b',
   NEXTSTEP_GOOGLE_CLIENT_ID: 'test-client', NEXTSTEP_GOOGLE_CLIENT_SECRET: 'test-secret', NEXTSTEP_GOOGLE_AUTH_URL: `${google}/auth`, NEXTSTEP_GOOGLE_TOKEN_URL: `${google}/token`, NEXTSTEP_DISCORD_WEBHOOK_URL: `${google}/discord`,
+  // e2e는 한 주소에서 여러 번 로그인하므로 로그인 경로 횟수 제한을 넉넉히 둔다.
+  NEXTSTEP_AUTH_RATE_LIMIT: '100000', NEXTSTEP_INVITE_NOTIFY_LIMIT: '100000',
 };
 export default defineConfig({
   testDir: './tests/e2e',

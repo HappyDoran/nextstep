@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { desktopExchangeSchema, inviteCodeSchema, meSchema, pendingSchema } from '@nextstep/contracts';
+import { intEnv } from './env.js';
 
 export const SESSION_COOKIE = 'ns_session';
 const SESSION_DAYS = 14;
@@ -88,12 +89,40 @@ function findUser(db: DatabaseSync, identity: Identity) {
 }
 type Identity = { sub: string; email: string };
 
+// 고정 창 횟수 제한(메모리, 서버 재시작 시 초기화). 키마다 창 안에서 limit번까지 허용하고,
+// 넘으면 다시 시도할 수 있을 때까지 남은 초(1 이상), 허용이면 0을 돌려준다.
+// ponytail: 프로세스 하나 기준이다. 서버를 여러 개 띄우면 공유 저장소로 옮긴다.
+function windowLimiter() {
+  const hits = new Map<string, { count: number; resetAt: number }>();
+  return (key: string, limit: number, windowMs: number) => {
+    const t = Date.now();
+    if (hits.size > 10_000) for (const [k, v] of hits) if (v.resetAt <= t) hits.delete(k);
+    let hit = hits.get(key);
+    if (!hit || hit.resetAt <= t) hits.set(key, hit = { count: 0, resetAt: t + windowMs });
+    hit.count += 1;
+    return hit.count > limit ? Math.max(1, Math.ceil((hit.resetAt - t) / 1000)) : 0;
+  };
+}
+type Limiter = ReturnType<typeof windowLimiter>;
+
+// 인증 없이 부를 수 있는 로그인·가입 경로. /auth/me·/auth/pending·/auth/logout은 행을 늘리지 않아 제외한다.
+const LIMITED_ROUTES = new Set(['/auth/google/start', '/auth/google/callback', '/auth/desktop/exchange', '/auth/invite']);
+const isLoopback = (ip: string) => ip === '::1' || ip.startsWith('127.') || ip.startsWith('::ffff:127.');
+// API는 127.0.0.1에만 열려 웹 서버만 부른다. 웹이 넘긴 X-Forwarded-For의 오른쪽부터 loopback이 아닌 첫 주소
+// (Tailscale Funnel이 붙인 접속 주소)를 쓴다. 왼쪽 값은 브라우저가 꾸밀 수 있어 쓰지 않는다. 없으면 직접 접속 주소.
+function clientIp(request: FastifyRequest) {
+  const chain = String(request.headers['x-forwarded-for'] ?? '').split(',').map(v => v.trim()).filter(Boolean);
+  return chain.reverse().find(ip => !isLoopback(ip)) ?? request.ip;
+}
+
 const hasRequest = (db: DatabaseSync, sub: string) => Boolean(db.prepare('SELECT 1 FROM invites WHERE google_sub = ? AND used_at IS NULL AND expires_at > ?').get(sub, now()));
 
 // 미등록 계정의 가입 요청: 그 계정 전용 초대 코드를 만들어 운영자 Discord로 보낸다. 유효한 요청이 이미 있으면 다시 보내지 않는다.
 // 알림을 보내지 못하면 코드를 지워 다음 로그인에서 다시 요청한다(코드 원문은 알림에만 있다).
-async function requestInvite(db: DatabaseSync, identity: Identity) {
+// 운영자 알림은 서버 전체에서 1시간에 NEXTSTEP_INVITE_NOTIFY_LIMIT건까지다. 넘으면 요청을 만들지 않고(requested=false) 다음 로그인에서 다시 시도한다.
+async function requestInvite(db: DatabaseSync, identity: Identity, limit: Limiter) {
   if (hasRequest(db, identity.sub)) return;
+  if (limit('notify', intEnv('NEXTSTEP_INVITE_NOTIFY_LIMIT', 10, 0, 1_000_000), 3_600_000)) return;
   const code = createInvite(db, identity.sub);
   if (!await notifyOperator(identity.email, code)) db.prepare('DELETE FROM invites WHERE code_hash = ?').run(sha256(code));
 }
@@ -154,6 +183,17 @@ export function registerAuth(app: FastifyInstance, db: DatabaseSync, options: { 
   const clearPending = pendingCookie('', 0);
   const pendingMaxAge = INVITE_DAYS * 86_400;
 
+  // 공개 로그인 경로는 IP별로 NEXTSTEP_AUTH_RATE_WINDOW_SEC초에 NEXTSTEP_AUTH_RATE_LIMIT번까지 받는다(경로 합산). 넘으면 429.
+  // 한도는 요청마다 읽는다(테스트가 바꾼다).
+  const limit = windowLimiter();
+  app.addHook('onRequest', async (request, reply) => {
+    if (!LIMITED_ROUTES.has(request.routeOptions.url ?? '')) return;
+    const max = intEnv('NEXTSTEP_AUTH_RATE_LIMIT', 30, 1, 1_000_000);
+    const windowSec = intEnv('NEXTSTEP_AUTH_RATE_WINDOW_SEC', 600, 1, 86_400);
+    const retry = limit(`ip:${clientIp(request)}`, max, windowSec * 1000);
+    if (retry) return reply.status(429).header('retry-after', String(retry)).send({ message: '요청이 많습니다. 잠시 뒤 다시 시도하세요.' });
+  });
+
   // 웹: /api/auth/google/start. 데스크톱 앱은 같은 주소를 기본 브라우저로 열며 client=desktop과
   // 앱이 로그인마다 만든 임의 값(desktop_nonce)을 붙인다. 이 값이 없으면 1회용 코드를 그 앱에 묶을 수 없어 거절한다.
   app.get('/auth/google/start', async (request, reply) => {
@@ -186,7 +226,7 @@ export function registerAuth(app: FastifyInstance, db: DatabaseSync, options: { 
     const identity = await googleIdentity(google, query.code, verifier);
     if (!identity) return fail('failed');
     const userId = findUser(db, identity);
-    if (!userId) await requestInvite(db, identity);
+    if (!userId) await requestInvite(db, identity, limit);
     if (client === 'd') {
       // 데스크톱 앱: 세션·대기 토큰 대신 2분짜리 1회용 코드를 앱 주소로 넘기고 앱이 자기 창에서 바꾼다.
       // 코드는 시작한 앱의 임의 값과 함께 해시해 두어, 다른 기기의 앱에 코드만 열게 해서는 바꿀 수 없다.

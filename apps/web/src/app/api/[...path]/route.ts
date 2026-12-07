@@ -13,7 +13,8 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
     if (!from || !URL.canParse(from) || new URL(from).host !== request.headers.get('host')) return Response.json({ message: '요청을 확인하세요.' }, { status: 403 });
   }
   const headers: Record<string, string> = {};
-  for (const name of ['cookie', 'content-type', 'x-filename']) {
+  // x-forwarded-for: API가 로그인 경로 횟수 제한에 접속 주소를 쓴다(Tailscale Funnel이 붙인 값).
+  for (const name of ['cookie', 'content-type', 'x-filename', 'x-forwarded-for']) {
     const value = request.headers.get(name);
     if (value) headers[name] = value;
   }

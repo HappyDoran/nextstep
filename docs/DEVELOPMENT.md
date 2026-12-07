@@ -99,6 +99,8 @@ Mac Ollama(`ollama serve`)에 `qwen3:1.7b`가 있어야 하고, `ssh doran-serve
 | NEXTSTEP_WEB_URL | 구글 로그인 리디렉션 주소(`/api/auth/google/callback`)·데스크톱 앱이 여는 주소 | 개발 기본 http://127.0.0.1:3100. 홈서버에서는 공개 HTTPS 주소(Tailscale Funnel)로 지정. 데스크톱 앱은 원격이면 HTTPS만 허용하고, 환경 변수가 없으면 앱 사용자 데이터 폴더의 `settings.json`의 `webUrl`을 읽음(macOS 설치 앱은 `~/Library/Application Support/NextStep/`, `pnpm dev:desktop`은 `~/Library/Application Support/@nextstep/desktop/`로 서로 다름. 둘 다 없으면 설치 앱은 홈서버 주소 `https://doran-server.tail70f0b3.ts.net`, 개발 실행은 개발 기본 주소를 엶. 연결하지 못하면 인터넷 연결 확인 안내 창을 띄움) |
 | NEXTSTEP_GOOGLE_CLIENT_ID·NEXTSTEP_GOOGLE_CLIENT_SECRET | 서버 | 구글 OAuth 웹 클라이언트 ID·비밀값(없으면 로그인 불가 안내). 승인된 리디렉션 URI는 `NEXTSTEP_WEB_URL/api/auth/google/callback`. 비밀값은 홈서버 `nextstep.env`(권한 600)에만 둠 |
 | NEXTSTEP_DISCORD_WEBHOOK_URL | 서버 | 미등록 계정의 초대 코드 요청 알림(구글 이메일·그 계정 전용 코드)을 보낼 Discord 웹훅. 없으면 요청을 보내지 못했다고 안내. 홈서버는 `#nextstep` 웹훅을 `nextstep.env`에 둠 |
+| NEXTSTEP_AUTH_RATE_LIMIT·NEXTSTEP_AUTH_RATE_WINDOW_SEC | 서버 | 30번·600초. 공개 로그인 경로(`/auth/google/start`·`/auth/google/callback`·`/auth/desktop/exchange`·`/auth/invite`)를 접속 주소별로 합산해 창(초) 안에서 이 횟수를 넘으면 429(`Retry-After`). 접속 주소는 웹 route가 넘긴 `X-Forwarded-For`의 오른쪽부터 loopback이 아닌 첫 값, 없으면 직접 접속 주소. 메모리에 세므로 서버를 다시 띄우면 초기화. 테스트·e2e는 크게 둠 |
+| NEXTSTEP_INVITE_NOTIFY_LIMIT | 서버 | 10. 초대 코드 요청 Discord 알림을 서버 전체에서 1시간에 보낼 최대 건수(0이면 보내지 않음). 넘으면 요청을 만들지 않아 화면에 요청을 보내지 못했다고 나오고 다음 로그인에서 다시 시도 |
 | NEXTSTEP_GOOGLE_AUTH_URL·NEXTSTEP_GOOGLE_TOKEN_URL | 서버(테스트용) | 구글 인가·토큰 주소. e2e·서버 테스트만 모의 서버(`apps/server/tests/fake-google.mjs`, Discord 웹훅도 흉내)로 바꿈 |
 | NEXTSTEP_SECURE_COOKIE | 서버 | `1`이면 세션 쿠키에 Secure 지정. HTTPS 배포에서 필수, 로컬 HTTP 개발은 미지정 |
 | NEXTSTEP_OLLAMA_URL·NEXTSTEP_OLLAMA_MODEL | 서버·평가·검증 명령 | 로컬 Ollama 주소 http://127.0.0.1:11434, 모델 qwen3:1.7b |
