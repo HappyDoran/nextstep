@@ -494,7 +494,7 @@ test('지원 현황 CSV를 가져오면 중복 없이 등록하고, 연결 불�
 test('메일 본문 추천 영역 자르기·제목에서 회사 읽기·회사명 오인식 대조(2026-11-15 실제 사례, 합성 문구)', async () => {
   const { mainBody, subjectHint } = await import('../dist/mail/classify.js');
   const { sameCompany } = await import('../dist/mail/apply.js');
-  const head = '10.02 (금) 입사지원이 완료되었습니다. 서동원님이 지원하신 공고 (주)가상회사 웹 프론트 개발자 채용 지원 일시 : 2026-10-02 입사지원 현황 보기';
+  const head = '10.02 (금) 입사지원이 완료되었습니다. 홍길동님이 지원하신 공고 (주)가상회사 웹 프론트 개발자 채용 지원 일시 : 2026-10-02 입사지원 현황 보기';
   // 사람인 비슷한 공고·원티드 다른 포지션·하단 발신 안내(원티드랩)는 지원과 무관하다.
   assert.equal(mainBody(`${head} 지원하신 공고와 비슷한 15개의 공고입니다. 주식회사 가상추천 시스템 엔지니어`).trim(), head);
   assert.equal(mainBody(`${head} 다른 포지션 찾아 보기 지원해 볼 만한 다른 포지션 X`).trim(), head);
@@ -503,19 +503,19 @@ test('메일 본문 추천 영역 자르기·제목에서 회사 읽기·회사�
   assert.equal(mainBody('본 메일은 서류 결과 안내입니다. 아쉽게도 함께하기 어렵게 되었습니다.'), '본 메일은 서류 결과 안내입니다. 아쉽게도 함께하기 어렵게 되었습니다.');
 
   assert.deepEqual(subjectHint('[사람인] (주)가상회사에 입사지원이 성공적으로 완료되었습니다.'), { company: '(주)가상회사', roleTitle: null });
-  assert.deepEqual(subjectHint('[원티드] 서동원님! 가상회사의 프론트엔드 개발자에 지원이 완료되었습니다.'), { company: '가상회사', roleTitle: '프론트엔드 개발자' });
+  assert.deepEqual(subjectHint('[원티드] 홍길동님! 가상회사의 프론트엔드 개발자에 지원이 완료되었습니다.'), { company: '가상회사', roleTitle: '프론트엔드 개발자' });
   assert.deepEqual(subjectHint("[점핏] '가상회사'의 'App Lead' 포지션에 지원완료되었습니다"), { company: '가상회사', roleTitle: 'App Lead' });
   assert.deepEqual(subjectHint('[지원완료] ㈜가상회사, 유사한 공고도 확인해보세요.'), { company: '㈜가상회사', roleTitle: null });
   assert.deepEqual(subjectHint('[잡코리아] ㈜가상회사에서 결과 발표가 도착했습니다.'), { company: '㈜가상회사', roleTitle: null });
   assert.deepEqual(subjectHint('[가상회사] 서류 전형 결과 안내'), { company: '가상회사', roleTitle: null });
   assert.deepEqual(subjectHint('[(주)가상회사] 안내 드립니다.'), { company: '(주)가상회사', roleTitle: null });
   // 플랫폼 이름·말머리는 회사가 아니고, 제목 중간의 대괄호(공고 이름)도 회사로 보지 않는다.
-  for (const s of ['[원티드] 서동원님, 결과 안내', '[공지] 서비스 점검 안내', '[원티드] 서동원님, 서류통과된 [가상공고] 개발자 에 면접 일정 확정되셨나요?']) assert.equal(subjectHint(s), null, s);
+  for (const s of ['[원티드] 홍길동님, 결과 안내', '[공지] 서비스 점검 안내', '[원티드] 홍길동님, 서류통과된 [가상공고] 개발자 에 면접 일정 확정되셨나요?']) assert.equal(subjectHint(s), null, s);
 
   // 같은 회사로 봐야 하는 실제 오인식 유형
   for (const [a, b] of [['케이에이초록마을(KA초록마을)', '케이에이초록마을'], ['낙테일소프트(주)', '나브테일소프트(주)'], ['햇살나무교육', 'лект살나무교육'], ['쉬튼테크놀로지스', '수튼테크놀로지스'], ['푸른종이(별칭앱)', '푸른종이'], ['(유)미소', '유)미소'], ['한별(가상 컴퍼니)', '가상 컴퍼니'], ['바로메', '바로메로보틱스']]) assert.ok(sameCompany(a, b), `${a}=${b}`);
   // 짧은 이름·다른 회사는 같다고 보지 않는다.
-  for (const [a, b] of [['티윈', '티원'], ['컬리', '헤렌'], ['미리디', '미리캔버스'], ['가상회사', '']]) assert.ok(!sameCompany(a, b), `${a}≠${b}`);
+  for (const [a, b] of [['루윈', '루원'], ['모라', '시반'], ['보라디', '보라캔버스'], ['가상회사', '']]) assert.ok(!sameCompany(a, b), `${a}≠${b}`);
 });
 
 test('불합격 안내 문구는 결과가 아니고, 실제 불합격 통보 표현은 불합격으로 본다', () => {
