@@ -60,8 +60,8 @@ export function useFakeGoogle(server) {
   process.env.NEXTSTEP_GOOGLE_TOKEN_URL = `${base}/token`;
   process.env.NEXTSTEP_DISCORD_WEBHOOK_URL = `${base}/discord`;
   // 테스트는 한 주소에서 여러 번 로그인한다. 한도 시험은 값을 직접 낮춘다.
-  process.env.NEXTSTEP_AUTH_RATE_LIMIT ??= '100000';
-  process.env.NEXTSTEP_INVITE_NOTIFY_LIMIT ??= '100000';
+  process.env.NEXTSTEP_AUTH_RATE_LIMIT = '100000';
+  process.env.NEXTSTEP_INVITE_NOTIFY_LIMIT = '100000';
 }
 
 let fake;
