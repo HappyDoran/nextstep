@@ -42,7 +42,8 @@ API·웹은 sudo·docker 권한이 없는 시스템 계정 `nextstep`으로 돈�
 
 ```sh
 # 0) 새 node 위치를 만든다: 이 변경을 push한 뒤 Mac에서 sh scripts/home-deploy.sh 한 번(/srv/nextstep/bin/node 생성)
-# 1) 계정과 데이터 소유자
+# 1) 계정과 데이터 소유자. 환경 파일의 DB 경로는 비어 있거나 절대 경로여야 한다(값이 있으면 drop-in보다 우선)
+sudo grep NEXTSTEP_DB_PATH /srv/nextstep/nextstep.env   # 출력 없음 또는 =/srv/nextstep/data/nextstep.sqlite 이어야 함. 상대 경로면 먼저 고친다
 sudo useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin nextstep
 sudo systemctl stop nextstep-api nextstep-web
 sudo chown -R nextstep:nextstep /srv/nextstep/data
@@ -56,9 +57,10 @@ sudo systemctl start nextstep-api nextstep-web
 # 3) 확인: 두 서비스 사용자 nextstep, health 정상, 계정에 sudo·docker 그룹 없음
 ps -o user=,cmd= -C node | grep -E 'dist/main.js|next start'
 curl -fsS 127.0.0.1:4100/health && id nextstep
+journalctl -u nextstep-web -u nextstep-api --since -10min | grep -i EACCES   # 출력이 없어야 함
 ```
 
-`/srv/nextstep/app`은 다른 사용자가 읽을 수 있어야 한다(기본 umask 022면 그대로 된다. 아니면 `chmod -R o+rX /srv/nextstep/app /srv/nextstep/bin`). 웹이 `.next/cache`에 쓰지 못한다는 기록이 `journalctl -u nextstep-web`에 나오면 알려 준다(지금 화면은 이미지 최적화를 쓰지 않아 쓰지 않는다). 배포 계정의 재시작 권한(`sudo -n systemctl restart nextstep-api|nextstep-web`)은 바뀌지 않는다. 공통 백업은 root로 돌아 소유자와 상관없지만, 백업에서 되살린 파일은 root 소유가 되므로 복구 뒤 `sudo chown -R nextstep:nextstep /srv/nextstep/data`를 실행한다(기술 설계의 복구 절차). API drop-in은 DB 경로를 직접 정해, 환경 파일에 값이 없거나 상대 경로여도 작업 폴더 아래 빈 새 DB로 뜨지 않게 한다. 전환 뒤 배포 계정은 data를 읽지 못하므로 예비 초대 코드 발급처럼 운영 DB를 여는 명령은 실행 계정으로 돌린다: `cd /srv/nextstep/app/apps/server && sudo -u nextstep env NEXTSTEP_DB_PATH=/srv/nextstep/data/nextstep.sqlite /srv/nextstep/bin/node dist/invite.js`.
+`/srv/nextstep/app`은 다른 사용자가 읽을 수 있어야 한다(기본 umask 022면 그대로 된다. 아니면 `chmod -R o+rX /srv/nextstep/app /srv/nextstep/bin`). 3단계의 `EACCES` 확인에 `.next/cache`가 나오면 `sudo chown -R nextstep:nextstep /srv/nextstep/app/apps/web/.next/cache`로 그 폴더만 실행 계정에 준다(지금 화면은 이미지 최적화를 쓰지 않는다). 배포 계정의 재시작 권한(`sudo -n systemctl restart nextstep-api|nextstep-web`)은 바뀌지 않는다. 공통 백업은 root로 돌아 소유자와 상관없지만, 백업에서 되살린 파일은 root 소유가 되므로 복구 뒤 `sudo chown -R nextstep:nextstep /srv/nextstep/data`를 실행한다(기술 설계의 복구 절차). API drop-in의 DB 경로는 환경 파일에 `NEXTSTEP_DB_PATH`가 없을 때만 쓰인다(systemd에서 `EnvironmentFile=` 값이 `Environment=`보다 우선). 환경 파일에 상대 경로가 있으면 작업 폴더 `apps/server` 아래에 빈 새 DB와 새 `secret.key`가 생기므로 1단계 확인을 건너뛰지 않는다. 전환 뒤 배포 계정은 data를 읽지 못하므로 예비 초대 코드 발급처럼 운영 DB를 여는 명령은 실행 계정으로 돌린다: `cd /srv/nextstep/app/apps/server && sudo -u nextstep env NEXTSTEP_DB_PATH=/srv/nextstep/data/nextstep.sqlite /srv/nextstep/bin/node dist/invite.js`.
 
 되돌리기: `sudo rm /etc/systemd/system/nextstep-api.service.d/20-user.conf /etc/systemd/system/nextstep-web.service.d/20-user.conf && sudo systemctl daemon-reload && sudo chown -R kirin2211:kirin2211 /srv/nextstep/data && sudo systemctl restart nextstep-api nextstep-web`. 계정은 남겨도 되고 지우려면 `sudo userdel nextstep`.
 
