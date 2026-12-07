@@ -88,8 +88,8 @@ export function applyMessage(db: DatabaseSync, msg: StoredMessage): Outcome {
 export const normalizeName = (value: string) => value.replace(/\(주\)|㈜|주식회사|\s+/g, '').toLowerCase();
 
 // 메일에서 읽은 회사명과 지원 건 회사명이 같은 회사인지. 작은 모델의 오인식(2026-11-15 실제)을 흡수한다:
-// 괄호 속 별칭(씨제이올리브영(CJ올리브영)), 앞부분 일치(씨메스↔씨메스로보틱스, 3글자 이상), 섞인 외국 문자(лект유인에듀↔렛유인에듀, 4글자 이상이 뒤로 포함),
-// 자모 한두 개 차이(루튼↔뤼튼, 카브테일↔칵테일, 3글자 이상). 2글자 이하 이름은 정확히 같을 때만 같다고 본다.
+// 괄호 속 별칭(케이에이초록마을(KA초록마을)), 앞부분 일치(바로메↔바로메로보틱스, 3글자 이상), 섞인 외국 문자(лект살나무교육↔햇살나무교육, 4글자 이상이 뒤로 포함),
+// 자모 한두 개 차이(수튼↔쉬튼, 나브테일↔낙테일, 3글자 이상). 예시 이름은 지어낸 것이다. 2글자 이하 이름은 정확히 같을 때만 같다고 본다.
 const companyKey = (value: string) => value.replace(/\(주\)|㈜|주식회사|\(유\)|유\)|\([^)]*\)?|[^가-힣a-zA-Z0-9]/g, '').toLowerCase();
 const jamo = (value: string) => value.normalize('NFD');
 function distance(a: string, b: string) {
@@ -101,7 +101,7 @@ function distance(a: string, b: string) {
   }
   return prev[b.length]!;
 }
-// 괄호 속은 별칭으로도 본다: '유클(사이클 컴퍼니)'는 '사이클 컴퍼니'와 같다.
+// 괄호 속은 별칭으로도 본다: '한별(가상 컴퍼니)'는 '가상 컴퍼니'와 같다.
 const aliases = (value: string) => [companyKey(value), ...[...value.matchAll(/\(([^)]+)\)/g)].map(m => companyKey(m[1]!))].filter(k => k.length >= 2);
 export function sameCompany(a: string, b: string) {
   return aliases(a).some(x => aliases(b).some(y => sameKey(x, y)));
