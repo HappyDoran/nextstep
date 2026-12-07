@@ -10,6 +10,11 @@ export ELECTRON_SKIP_BINARY_DOWNLOAD=1
 # 설정 화면의 웹 버전: turbo 캐시 키에 커밋을 넣어 서버만 바뀐 커밋에서도 새 값으로 빌드한다.
 export NEXTSTEP_BUILD=$(git rev-parse --short HEAD)
 ~/.local/bin/mise exec -- pnpm turbo run build --filter=@nextstep/server --filter=@nextstep/web
+# 서비스 전용 계정(nextstep)은 배포 계정 홈의 mise를 읽지 못하므로 이 저장소가 정한 node를 /srv/nextstep/bin에 둔다(실행 중 파일은 mv로 바꾼다).
+mkdir -p /srv/nextstep/bin
+cp "$(~/.local/bin/mise which node)" /srv/nextstep/bin/node.new
+chmod 755 /srv/nextstep/bin/node.new
+mv -f /srv/nextstep/bin/node.new /srv/nextstep/bin/node
 sudo -n /usr/bin/systemctl restart nextstep-api
 sudo -n /usr/bin/systemctl restart nextstep-web
 git log --oneline -1'
