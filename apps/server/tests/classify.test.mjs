@@ -102,7 +102,7 @@ test('제목에 직무가 분명하면 모델 직무 분류를 보정한다(앱 
   assert.deepEqual(withTitleFamilies('[AI 클라우드 SW] 백엔드/프론트엔드/앱 개발자 채용', ['백엔드']), ['백엔드', '앱 개발', '프론트엔드']);
   assert.deepEqual(withTitleFamilies('플랫폼개발실 InDSP TF 서버개발자', ['기타']), ['백엔드']);
   // 본문이 이미지뿐이어도(추출 없음) 제목의 디자인 담당은 디자인 직무다(2026-12-01 운영 화면).
-  assert.deepEqual(withTitleFamilies('[코스닥 상장](주)앱코 디자인 담당 직원 모집', null), ['디자인']);
+  assert.deepEqual(withTitleFamilies('[코스닥 상장](주)가상전자 디자인 담당 직원 모집', null), ['디자인']);
   assert.deepEqual(withTitleFamilies('디자인 시스템 프론트엔드 개발자', ['프론트엔드']), ['프론트엔드']);
   assert.deepEqual(withTitleFamilies('[알라미] Product Manager', ['기타']), ['기획']);
   // 직무 이름이 없으면 모델 결과 그대로, 본문 추출이 없으면 제목 직무만.
