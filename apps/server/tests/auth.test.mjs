@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createApp } from '../dist/app.js';
 import { openDatabase } from '../dist/database.js';
-import { createInvite } from '../dist/auth.js';
+import { createInvite, windowLimiter } from '../dist/auth.js';
 import { discord, googleCallback, inviteCodeIn, signIn } from './fake-google.mjs';
 
 function invite(path) {
@@ -306,6 +306,12 @@ test('공개 로그인 경로는 IP별 한도를 넘으면 429이고, 다른 주
       // 브라우저가 앞에 꾸민 주소를 붙여도 프록시가 붙인 마지막 주소로 센다. 뒤의 loopback(웹 서버)은 건너뛴다.
       assert.equal((await post('/auth/invite', '198.51.100.9, 203.0.113.5, 127.0.0.1')).statusCode, 429);
       assert.equal((await post('/auth/invite', '198.51.100.9')).statusCode, 401);
+      // 브라우저가 여는 GET은 JSON 대신 로그인 오류 화면으로 보낸다(데스크톱 앱 로그인 시작도 같다).
+      await rejected(app.inject({ url: '/auth/google/start', headers: from('203.0.113.5') }), 'failed');
+      await rejected(app.inject({ url: `/auth/google/start?client=desktop&desktop_nonce=${'n'.repeat(43)}`, headers: from('203.0.113.5') }), 'failed');
+      await rejected(app.inject({ url: '/auth/google/callback?code=x&state=y', headers: from('203.0.113.5') }), 'failed');
+      // 접속 주소가 loopback뿐이면 모두 한 키로 묶이지 않도록 세지 않는다.
+      for (let i = 0; i < 5; i++) assert.equal((await post('/auth/invite', '127.0.0.1, ::1')).statusCode, 401);
       // 한도 밖 경로: 로그인 상태 조회는 계속 된다.
       assert.equal((await app.inject({ url: '/auth/me', headers: { cookie: session, ...from('203.0.113.5') } })).statusCode, 200);
     });
@@ -333,4 +339,47 @@ test('미등록 계정이 몰려도 운영자 알림은 시간당 한도까지�
       assert.equal(discord.messages.length, sent + 2);
     });
   } finally { await app.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('보내지 못한 운영자 알림은 시간당 한도를 쓰지 않는다', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nextstep-notify-fail-'));
+  const path = join(dir, 'db.sqlite');
+  const app = createApp(path);
+  try {
+    await signIn(app, 'warm-fail@example.com', invite(path));
+    // 앞의 가입(warm-fail)이 알림 1건을 썼으므로 한도 2 = 이후 1건.
+    await withEnv({ NEXTSTEP_INVITE_NOTIFY_LIMIT: '2' }, async () => {
+      const pendingOf = async email => {
+        const callback = await googleCallback(app, email);
+        return (await app.inject({ url: '/auth/pending', headers: { cookie: cookieOf(callback, 'ns_pending') } })).json();
+      };
+      discord.fails = true;
+      try {
+        for (let i = 0; i < 3; i++) assert.equal((await pendingOf('outage@example.com')).requested, false);
+      } finally { discord.fails = false; }
+      // 웹훅이 되살아나면 바로 보낸다(실패한 3번이 남은 1건을 쓰지 않았다).
+      assert.equal((await pendingOf('outage@example.com')).requested, true);
+      assert.equal((await pendingOf('after@example.com')).requested, false);
+    });
+  } finally { await app.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('횟수 제한 키는 상한까지만 두고 오래된 것부터 지운다', () => {
+  const limit = windowLimiter(3);
+  for (const key of ['a', 'b', 'c', 'd']) limit(key, 1, 60_000);
+  assert.deepEqual(limit.keys(), ['b', 'c', 'd']);
+  // refund는 센 1번을 되돌린다: 한도 2에서 d는 이미 1번, 되돌리면 2번 더 허용.
+  assert.equal(limit('d', 2, 60_000), 0);
+  limit.refund('d');
+  assert.equal(limit('d', 2, 60_000), 0);
+  assert.ok(limit('d', 2, 60_000) > 0);
+});
+
+test('한도 환경 변수가 잘못되면 서버가 시작하지 않는다', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nextstep-limit-env-'));
+  try {
+    for (const [name, value] of [['NEXTSTEP_AUTH_RATE_LIMIT', '0'], ['NEXTSTEP_AUTH_RATE_WINDOW_SEC', 'abc'], ['NEXTSTEP_INVITE_NOTIFY_LIMIT', '-1']]) {
+      await withEnv({ [name]: value }, async () => assert.throws(() => createApp(join(dir, 'db.sqlite')), new RegExp(name)));
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
