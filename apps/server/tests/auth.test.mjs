@@ -279,3 +279,58 @@ test('자동 ON/OFF는 사용자별로 저장된다', async () => {
     assert.equal((await app.inject({ url: '/settings/automation' })).statusCode, 401);
   } finally { await app.close(); rmSync(dir, { recursive: true, force: true }); }
 });
+
+// 한도를 잠시 바꿔 시험하고 원래 값으로 되돌린다.
+async function withEnv(values, run) {
+  const prev = Object.fromEntries(Object.keys(values).map(k => [k, process.env[k]]));
+  Object.assign(process.env, values);
+  try { await run(); } finally { for (const [k, v] of Object.entries(prev)) if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+}
+
+test('공개 로그인 경로는 IP별 한도를 넘으면 429이고, 다른 주소·로그인 상태 조회는 막지 않는다', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nextstep-rate-'));
+  const path = join(dir, 'db.sqlite');
+  const app = createApp(path);
+  try {
+    const session = await signIn(app, 'rate@example.com', invite(path));
+    await withEnv({ NEXTSTEP_AUTH_RATE_LIMIT: '3', NEXTSTEP_AUTH_RATE_WINDOW_SEC: '600' }, async () => {
+      const from = ip => ({ 'x-forwarded-for': ip });
+      const post = (url, ip) => app.inject({ method: 'POST', url, headers: from(ip), payload: { code: 'x'.repeat(16) } });
+      // 경로를 합산한다: 코드 입력 2번 + 시작 1번까지 통과.
+      assert.equal((await post('/auth/invite', '203.0.113.5')).statusCode, 401);
+      assert.equal((await post('/auth/invite', '203.0.113.5')).statusCode, 401);
+      assert.equal((await app.inject({ url: '/auth/google/start', headers: from('203.0.113.5') })).statusCode, 302);
+      const over = await post('/auth/desktop/exchange', '203.0.113.5');
+      assert.equal(over.statusCode, 429);
+      assert.ok(Number(over.headers['retry-after']) >= 1);
+      // 브라우저가 앞에 꾸민 주소를 붙여도 프록시가 붙인 마지막 주소로 센다. 뒤의 loopback(웹 서버)은 건너뛴다.
+      assert.equal((await post('/auth/invite', '198.51.100.9, 203.0.113.5, 127.0.0.1')).statusCode, 429);
+      assert.equal((await post('/auth/invite', '198.51.100.9')).statusCode, 401);
+      // 한도 밖 경로: 로그인 상태 조회는 계속 된다.
+      assert.equal((await app.inject({ url: '/auth/me', headers: { cookie: session, ...from('203.0.113.5') } })).statusCode, 200);
+    });
+  } finally { await app.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('미등록 계정이 몰려도 운영자 알림은 시간당 한도까지만 보내고, 넘은 계정은 요청 안 됨으로 남는다', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nextstep-notify-'));
+  const path = join(dir, 'db.sqlite');
+  const app = createApp(path);
+  try {
+    await signIn(app, 'warm-notify@example.com', invite(path));
+    // 앞의 가입(warm-notify)도 알림 1건을 썼으므로 한도 3 = 이후 2건.
+    await withEnv({ NEXTSTEP_INVITE_NOTIFY_LIMIT: '3' }, async () => {
+      const sent = discord.messages.length;
+      const pendingOf = async email => {
+        const callback = await googleCallback(app, email);
+        return (await app.inject({ url: '/auth/pending', headers: { cookie: cookieOf(callback, 'ns_pending') } })).json();
+      };
+      assert.equal((await pendingOf('flood1@example.com')).requested, true);
+      assert.equal((await pendingOf('flood2@example.com')).requested, true);
+      for (let i = 3; i <= 6; i++) assert.equal((await pendingOf(`flood${i}@example.com`)).requested, false);
+      // 이미 요청한 계정이 다시 로그인해도 알림이 늘지 않는다.
+      assert.equal((await pendingOf('flood1@example.com')).requested, true);
+      assert.equal(discord.messages.length, sent + 2);
+    });
+  } finally { await app.close(); rmSync(dir, { recursive: true, force: true }); }
+});
