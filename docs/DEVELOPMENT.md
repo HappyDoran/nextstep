@@ -33,8 +33,39 @@ mise exec -- pnpm dev
 
 ```sh
 sh scripts/after-push.sh   # 푸시 뒤 한 번에: 이 커밋 CI 통과 확인 → home-deploy → 서버 커밋·서비스·health 확인
-sh scripts/home-deploy.sh  # 배포만: 받기·설치·서버/웹 빌드·서비스 재시작
+sh scripts/home-deploy.sh  # 배포만: 받기·설치·서버/웹 빌드·node 복사·서비스 재시작
 ```
+
+#### 서비스 전용 실행 계정 (홈서버, 한 번)
+
+API·웹은 sudo·docker 권한이 없는 시스템 계정 `nextstep`으로 돈다. 코드 받기·빌드는 지금처럼 배포 계정(`kirin2211`)이 하고, `nextstep`은 `/srv/nextstep/app`을 읽기만 하며 `/srv/nextstep/data`(DB·`files/`·`secret.key`)만 쓴다. 환경 파일 `/srv/nextstep/nextstep.env`는 systemd가 root로 읽으므로 소유자를 바꾸지 않는다. node는 배포 계정 홈의 mise에 있어 `nextstep`이 읽지 못하므로 `home-deploy.sh`가 저장소가 정한 node를 `/srv/nextstep/bin/node`에 복사한다. 아래는 sudo가 필요하므로 사람이 서버에서 실행한다.
+
+```sh
+# 0) 새 node 위치를 만든다: 배포 계정이 쓸 폴더를 준비하고, 이 변경을 push한 뒤 Mac에서 sh scripts/home-deploy.sh 한 번(/srv/nextstep/bin/node 생성)
+sudo install -d -o kirin2211 -m 755 /srv/nextstep/bin
+# 1) 계정과 데이터 소유자. 환경 파일의 DB 경로는 비어 있거나 절대 경로여야 한다(값이 있으면 drop-in보다 우선)
+sudo grep NEXTSTEP_DB_PATH /srv/nextstep/nextstep.env   # 출력 없음 또는 =/srv/nextstep/data/nextstep.sqlite 이어야 함. 상대 경로면 먼저 고친다
+sudo useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin nextstep
+sudo systemctl stop nextstep-api nextstep-web
+sudo chown -R nextstep:nextstep /srv/nextstep/data
+sudo chmod 700 /srv/nextstep/data
+# 운영자 Mac의 pnpm distill은 배포 계정으로 학습 표본을 읽기 전용으로 받으므로 그 명령만 실행 계정으로 허용한다
+echo 'kirin2211 ALL=(nextstep) NOPASSWD: /usr/bin/sqlite3 -readonly -json /srv/nextstep/data/nextstep.sqlite *' | sudo tee /etc/sudoers.d/nextstep-distill && sudo chmod 440 /etc/sudoers.d/nextstep-distill && sudo visudo -cf /etc/sudoers.d/nextstep-distill
+# 2) 실행 계정·명령을 바꾸는 drop-in(기존 격리 drop-in은 그대로 둔다)
+sudo mkdir -p /etc/systemd/system/nextstep-api.service.d /etc/systemd/system/nextstep-web.service.d
+printf '[Service]\nUser=nextstep\nGroup=nextstep\nEnvironment=NEXTSTEP_DB_PATH=/srv/nextstep/data/nextstep.sqlite\nWorkingDirectory=/srv/nextstep/app/apps/server\nExecStart=\nExecStart=/srv/nextstep/bin/node dist/main.js\n' | sudo tee /etc/systemd/system/nextstep-api.service.d/20-user.conf
+printf '[Service]\nUser=nextstep\nGroup=nextstep\nWorkingDirectory=/srv/nextstep/app/apps/web\nExecStart=\nExecStart=/srv/nextstep/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3100\n' | sudo tee /etc/systemd/system/nextstep-web.service.d/20-user.conf
+sudo systemctl daemon-reload
+sudo systemctl start nextstep-api nextstep-web
+# 3) 확인: 두 서비스 사용자 nextstep, health 정상, 계정에 sudo·docker 그룹 없음
+systemctl show -p User,MainPID nextstep-api nextstep-web   # 둘 다 User=nextstep, MainPID가 0이 아니어야 함
+curl -fsS 127.0.0.1:4100/health && id nextstep
+journalctl -u nextstep-web -u nextstep-api --since -10min | grep -i EACCES   # 출력이 없어야 함
+```
+
+`/srv/nextstep/app`은 다른 사용자가 읽을 수 있어야 한다(기본 umask 022면 그대로 된다. 아니면 `chmod -R o+rX /srv/nextstep/app /srv/nextstep/bin`). 3단계의 `EACCES` 확인에 `.next/cache`가 나오면 소유자를 바꾸지 말고 보고한다(빌드가 배포 계정으로 `.next/cache`에 쓰므로 넘기면 다음 배포가 멈춘다. 지금 화면은 이미지 최적화를 쓰지 않는다). 배포 계정의 재시작 권한(`sudo -n systemctl restart nextstep-api|nextstep-web`)은 바뀌지 않는다. 공통 백업은 root로 돌아 소유자와 상관없지만, 백업에서 되살린 파일은 root 소유가 되므로 복구 뒤 `sudo chown -R nextstep:nextstep /srv/nextstep/data`를 실행한다(기술 설계의 복구 절차). API drop-in은 `node dist/main.js`를 직접 실행해 `apps/server/.env.local`을 읽지 않으므로 서버 설정값은 모두 `/srv/nextstep/nextstep.env`에 둔다. API drop-in의 DB 경로는 환경 파일에 `NEXTSTEP_DB_PATH`가 없을 때만 쓰인다(systemd에서 `EnvironmentFile=` 값이 `Environment=`보다 우선). 환경 파일에 상대 경로가 있으면 작업 폴더 `apps/server` 아래에 빈 새 DB와 새 `secret.key`가 생기므로 1단계 확인을 건너뛰지 않는다. 전환 뒤 배포 계정은 data를 읽지 못하므로 예비 초대 코드 발급처럼 운영 DB를 여는 명령은 실행 계정으로 돌린다: `cd /srv/nextstep/app/apps/server && sudo -u nextstep env NEXTSTEP_DB_PATH=/srv/nextstep/data/nextstep.sqlite /srv/nextstep/bin/node dist/invite.js`.
+
+되돌리기: `sudo systemctl stop nextstep-api nextstep-web && sudo rm /etc/systemd/system/nextstep-api.service.d/20-user.conf /etc/systemd/system/nextstep-web.service.d/20-user.conf && sudo systemctl daemon-reload && sudo chown -R kirin2211:kirin2211 /srv/nextstep/data && sudo rm -f /etc/sudoers.d/nextstep-distill && sudo systemctl start nextstep-api nextstep-web`. 계정은 남겨도 되고 지우려면 `sudo userdel nextstep`.
 
 홈서버를 쓸 수 없을 때만 Mac에서 launchd로 띄운다(`pnpm build` 후 `sh scripts/mac-service.sh install`, `restart`·`uninstall`, 로그 `~/Library/Logs/nextstep/`). 홈서버와 동시에 켜면 예약 처리가 두 곳에서 돌므로 함께 쓰지 않는다.
 
@@ -56,7 +87,7 @@ sh scripts/home-deploy.sh  # 배포만: 받기·설치·서버/웹 빌드·서�
 | `pnpm --filter @nextstep/server start` | 빌드된 API 실행 |
 | `pnpm --filter @nextstep/web start` | 빌드된 웹 실행 |
 | `pnpm --filter @nextstep/server verify:jobkorea` | 잡코리아 여섯 직무 공개 공고 소량 조회(직무당 목록 1회·상세 3건, 요청 간 2.5초). 원문 없이 추출 결과·실패 구분만 출력. 공고 검증 명령은 403·429를 받은 호스트에는 다시 요청하지 않음 |
-| `pnpm --filter @nextstep/server invite` | 운영자용 초대 코드 발급(누구나 한 번 쓰는 코드, 14일 유효). 서버와 같은 DB에 코드 해시만 저장하고 코드는 이 출력에서만 보임. 보통은 미등록 계정이 구글 로그인하면 그 계정 전용 코드가 Discord로 오므로 이 명령은 예비용 |
+| `pnpm --filter @nextstep/server invite` | 운영자용 초대 코드 발급(누구나 한 번 쓰는 코드, 14일 유효). 서버와 같은 DB에 코드 해시만 저장하고 코드는 이 출력에서만 보임. 보통은 미등록 계정이 구글 로그인하면 그 계정 전용 코드가 Discord로 오므로 이 명령은 예비용. 홈서버에서 전용 계정으로 전환한 뒤에는 `cd /srv/nextstep/app/apps/server && sudo -u nextstep env NEXTSTEP_DB_PATH=/srv/nextstep/data/nextstep.sqlite /srv/nextstep/bin/node dist/invite.js` |
 | `EVAL_PROVIDER=local\|codex\|claude pnpm --filter @nextstep/server eval:extract` | 실제 공고 평가 세트(커밋하지 않는 `apps/server/.data/eval/postings.json`)로 공고 직무 분류 정확도를 경로별(로컬 Ollama / 이 기기 Codex / 이 기기 Claude)로 재고, 제목 보정 전후를 비교. 결과 전체는 `result-<경로>.json`. 정답은 저장된 Codex·Claude 결과가 직무를 같게 본 공고만 쓰므로 codex·claude를 먼저 돌린다 |
 | `pnpm distill [--scheduled\|--force\|--no-deploy\|--from-eval]` | 로컬 공고 모델 학습(운영자 Mac 전용): 홈서버 학습 표본을 읽기 전용으로 받아 Codex·Claude가 직무를 같게 본 공고로 Qwen3 1.7B를 학습·평가하고, 지금 모델보다 나으면 홈서버 `nextstep-posting`으로 바꾼 뒤 Discord로 알림. 자료가 모자라면 건너뜀. `--from-eval --force`는 평가 세트로 파이프라인 시험(평가 세트가 학습 최소 100건보다 적어 `--force` 필요)(홈서버에 올리지 않고 state.json·runs/·Discord에 남기지 않음). 준비는 아래 '로컬 모델 학습' |
 | `sh scripts/distill-schedule.sh install\|uninstall\|status` | 이 Mac launchd에 예약 하나(`com.nextstep.distill`, 매일 01:55 = Mac 깨우는 시각, 로그인 때는 돌지 않음)를 등록: 08시 전이면 `caffeinate -i`로 `distill --scheduled`(지난 실행 6일 뒤에만 학습, 기록 `apps/server/.data/distill/distill.log`). 학습용 공고 모으기·분석은 홈서버 갱신과 실행기가 한다(`NEXTSTEP_TRAINING_EMAIL`) |
@@ -132,7 +163,7 @@ pnpm test:e2e
 
 브라우저 테스트는 3100·4100을 독점하며 기존 서버를 재사용하지 않는다. 먼저 `pnpm build`를 완료한다. E2E의 503 응답은 오류 표시 검증을 위한 모의 실패다. DB 영속성 테스트는 임시 파일을 사용하고 종료 후 지운다. 실제 외부 연동을 검증하지 않는다.
 
-CI는 설치·전체 검사·Chromium E2E를 수행한다. CI 성공과 브랜치 보호 설정은 별개다.
+CI는 설치·전체 검사·Chromium E2E를 수행한다. CI 성공과 브랜치 보호 설정은 별개다. 의존성 감시(`.github/workflows/audit.yml`)는 매주 월요일과 `pnpm-lock.yaml`이 바뀐 푸시마다 `pnpm audit --prod --audit-level=high`를 돌리고, 실패하면 GitHub가 알린다(예약 실행 실패는 cron 줄을 마지막으로 고친 사람에게 간다, 로컬에서도 같은 명령으로 확인).
 
 ## 다음 작업
 
