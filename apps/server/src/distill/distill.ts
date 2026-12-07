@@ -87,7 +87,8 @@ const bucket = (key: string) => parseInt(createHash('sha256').update(key).digest
 
 /** 1. 홈서버 표본 내려받기. 같은 공고(입력 같음)를 여러 사용자가 받았으면 하나로 합친다. */
 function exportSamples(): Sample[] {
-  const out = ssh(`sqlite3 -readonly -json ${REMOTE_DB} "SELECT input, codex, claude, local, local_model FROM ai_samples WHERE version = '${REQUIREMENTS_PROMPT_VERSION}' ORDER BY updated_at"`);
+  // 전용 실행 계정(nextstep)으로 전환한 뒤에는 data가 그 계정 전용이라 그 계정으로 읽는다(sudoers 한 줄, docs/DEVELOPMENT.md).
+  const out = ssh(`$(id -u nextstep >/dev/null 2>&1 && echo sudo -n -u nextstep) sqlite3 -readonly -json ${REMOTE_DB} "SELECT input, codex, claude, local, local_model FROM ai_samples WHERE version = '${REQUIREMENTS_PROMPT_VERSION}' ORDER BY updated_at"`);
   const rows = (out.trim() ? JSON.parse(out) : []) as { input: string; codex: string | null; claude: string | null; local: string | null; local_model: string | null }[];
   const byKey = new Map<string, Sample>();
   for (const r of rows) {
