@@ -302,7 +302,12 @@ export function registerAuth(app: FastifyInstance, db: DatabaseSync, options: { 
     try {
       const used = db.prepare('UPDATE invites SET used_at = ? WHERE code_hash = ? AND used_at IS NULL AND expires_at > ? AND (google_sub IS NULL OR google_sub = ?)').run(now(), sha256(body.data.code), now(), identity.sub);
       if (used.changes !== 1) { db.exec('ROLLBACK'); return reply.status(403).send({ message: '초대 코드를 확인하세요.' }); }
-      if (db.prepare('SELECT 1 FROM users WHERE email = ? OR google_sub = ?').get(identity.email, identity.sub)) { db.exec('ROLLBACK'); return reply.status(409).send({ message: '이미 가입한 구글 계정입니다. 다시 로그인하세요.' }); }
+      // 같은 구글 계정이 그새 가입했으면 다시 로그인하면 된다. 같은 이메일의 옛 계정(구글 미연결)은 자동으로 붙이지 않는다.
+      const existing = db.prepare('SELECT google_sub FROM users WHERE email = ? OR google_sub = ?').get(identity.email, identity.sub) as { google_sub: string | null } | undefined;
+      if (existing) {
+        db.exec('ROLLBACK');
+        return reply.status(409).send({ message: existing.google_sub === identity.sub ? '이미 가입한 구글 계정입니다. 다시 로그인하세요.' : '같은 이메일의 계정이 이미 있어 자동으로 연결할 수 없습니다. 운영자에게 문의하세요.' });
+      }
       const userId = randomUUID();
       db.prepare("INSERT INTO users (id, email, password_hash, google_sub, created_at) VALUES (?, ?, '', ?, ?)").run(userId, identity.email, identity.sub, now());
       db.prepare('DELETE FROM pending_logins WHERE google_sub = ?').run(identity.sub);
