@@ -74,6 +74,8 @@ export const resumeFailureSchema = z.enum(['unsupported_type', 'too_large', 'enc
 export const documentKindSchema = z.enum(['resume', 'portfolio', 'career']);
 export type DocumentKind = z.infer<typeof documentKindSchema>;
 export const DOCUMENT_TEXT_MAX = 200_000;
+// 요청 본문 상한(가장 큰 업로드인 Notion ZIP 50MB). 웹 경유 route가 이 값을 넘는 본문을 API로 넘기지 않고 413으로 거절한다.
+export const UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
 export const resumeSchema = z.object({ id: z.string(), kind: documentKindSchema.default('resume'), filename: z.string(), size: z.number().int(), createdAt: z.string(), text: z.string(), emptyPages: z.array(z.number().int()).default([]), ocrPages: z.array(z.number().int()).default([]), edited: z.boolean().default(false) });
 export type Resume = z.infer<typeof resumeSchema>;
 // 서류 버전: 종류마다 올린 파일을 버전으로 남기고, 사용 중(active)인 하나만 추천에 쓴다. 목록에는 본문을 싣지 않는다.
