@@ -70,8 +70,7 @@ test('미등록 구글 계정은 코드 입력 화면에서 이어지고, 받은
   expect((await page.request.post('/api/auth/logout', { headers: { origin: 'https://evil.example' } })).status()).toBe(403);
   expect((await page.request.get('/api/internal')).status()).toBe(404);
   expect((await page.request.post('/api/auth/login', { headers: { origin: new URL(page.url()).origin } })).status()).toBe(404);
-  // 로그인 없이 보낸 본문: 웹 경유 단계가 상한(일반 3MB)을 넘으면 413, 서류 업로드는 세션 쿠키가 없으면 받기 전에 401.
-  // 그 안에서는 API 상한(로그인 경로 1MB)이 413.
+  // 로그인 없이 보낸 본문: 웹 경유 단계가 API와 같은 상한(일반 1MB)으로 받기 전에 413, 서류 업로드는 유효한 세션이 없으면 받기 전에 401.
   const origin = new URL(page.url()).origin;
   expect((await page.request.post('/api/auth/invite', { headers: { origin, 'content-type': 'application/octet-stream' }, data: Buffer.alloc(3 * 1024 * 1024 + 2) })).status()).toBe(413);
   // 쿠키 없는 새 요청 문맥(request): 세션 쿠키가 없거나 지어낸 값이면 웹 경유 단계가 본문을 읽기 전에 401.
