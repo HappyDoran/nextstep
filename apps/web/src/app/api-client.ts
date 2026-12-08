@@ -12,9 +12,10 @@ const MESSAGES: Record<number, string> = {
   429: '요청이 반복되었습니다. 잠시 후 다시 시도하세요.',
 };
 
+// 화면이 정한 문구 → 공통 문구 → 서버 응답의 message(같은 상태 코드라도 경우가 갈리는 안내) 순으로 쓴다.
 export class RequestError extends Error {
-  constructor(readonly status: number, messages: Record<number, string> = {}) {
-    super(messages[status] ?? MESSAGES[status] ?? '요청을 처리하지 못했습니다. 서버 연결을 확인하고 다시 시도하세요.');
+  constructor(readonly status: number, messages: Record<number, string> = {}, serverMessage?: string) {
+    super(messages[status] ?? MESSAGES[status] ?? serverMessage ?? '요청을 처리하지 못했습니다. 서버 연결을 확인하고 다시 시도하세요.');
   }
 }
 
@@ -31,7 +32,10 @@ export async function call(path: string, init?: RequestInit & { messages?: Recor
   } catch {
     throw new RequestError(0);
   }
-  if (!response.ok) throw new RequestError(response.status, init?.messages);
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as { message?: unknown } | null;
+    throw new RequestError(response.status, init?.messages, typeof body?.message === 'string' ? body.message : undefined);
+  }
   return response.status === 204 ? null : (response.json() as Promise<unknown>);
 }
 

@@ -63,7 +63,7 @@ export function Account() {
   // 앱이 시작한 로그인의 임의 값이 함께 와야 바꾼다(없으면 서버가 400).
   useEffect(() => { if (desktopCode) exchangeCode({ code: desktopCode, nonce: desktopNonce ?? '' }); }, [desktopCode, desktopNonce, exchangeCode]);
   const join = useMutation({
-    mutationFn: (code: string) => call('auth/invite', { method: 'POST', body: JSON.stringify({ code }), messages: { 400: '초대 코드를 확인하세요.', 401: '구글 로그인부터 다시 하세요.', 403: '초대 코드를 확인하세요.', 409: '이미 가입한 구글 계정입니다. 다시 로그인하세요.' } }),
+    mutationFn: (code: string) => call('auth/invite', { method: 'POST', body: JSON.stringify({ code }), messages: { 400: '초대 코드를 확인하세요.', 401: '구글 로그인부터 다시 하세요.', 403: '초대 코드를 확인하세요.' } }),
     onSuccess: reload,
   });
   const logout = useSignOut();
