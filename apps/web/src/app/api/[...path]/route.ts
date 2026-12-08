@@ -21,9 +21,14 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
   if (body) {
     const upload = request.method === 'PUT' && /^documents\/[a-z]+$/.test(path);
     const size = request.headers.get('content-length');
-    if (size === null || !/^\d+$/.test(size)) return Response.json({ message: '요청을 확인하세요.' }, { status: 411 });
-    if (Number(size) > (upload ? UPLOAD_MAX_BYTES + 1 : 3 * 1024 * 1024 + 1)) return Response.json({ message: '요청 본문이 너무 큽니다.' }, { status: 413 });
-    if (upload && !/(^|;\s*)ns_session=/.test(request.headers.get('cookie') ?? '')) return Response.json({ message: '로그인이 필요합니다.' }, { status: 401 });
+    // 본문 없는 POST(로그아웃 등)는 길이 헤더가 없어도 된다. 길이 없이 흘려보내는(chunked) 본문만 거절한다.
+    if (size === null ? request.body !== null : !/^\d+$/.test(size)) return Response.json({ message: '요청을 확인하세요.' }, { status: 411 });
+    if (Number(size ?? 0) > (upload ? UPLOAD_MAX_BYTES + 1 : 3 * 1024 * 1024 + 1)) return Response.json({ message: '요청 본문이 너무 큽니다.' }, { status: 413 });
+    // 쿠키가 있는지만 보면 아무 값이나 붙여 50MB를 읽게 할 수 있으므로 세션이 유효한지 API에 먼저 묻는다.
+    if (upload) {
+      const me = await fetch(new URL('/auth/me', ORIGIN), { headers: { cookie: request.headers.get('cookie') ?? '' }, cache: 'no-store', signal: AbortSignal.timeout(10_000) }).catch(() => null);
+      if (me?.status !== 200) return Response.json({ message: '로그인이 필요합니다.' }, { status: me ? 401 : 503 });
+    }
   }
   const headers: Record<string, string> = {};
   // x-forwarded-for: API가 로그인 경로 횟수 제한에 접속 주소를 쓴다(Tailscale Funnel이 붙인 값).
