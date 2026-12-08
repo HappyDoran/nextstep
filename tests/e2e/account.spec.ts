@@ -70,9 +70,11 @@ test('미등록 구글 계정은 코드 입력 화면에서 이어지고, 받은
   expect((await page.request.post('/api/auth/logout', { headers: { origin: 'https://evil.example' } })).status()).toBe(403);
   expect((await page.request.get('/api/internal')).status()).toBe(404);
   expect((await page.request.post('/api/auth/login', { headers: { origin: new URL(page.url()).origin } })).status()).toBe(404);
-  // 로그인 없이 보낸 본문: 상한을 넘으면 웹 경유 단계가 413, 로그인 경로 상한(1MB)을 넘으면 API가 413. 본문은 웹 서버가 모으지 않고 흘려보낸다.
+  // 로그인 없이 보낸 본문: 웹 경유 단계가 상한(일반 3MB)을 넘으면 413, 서류 업로드는 세션 쿠키가 없으면 받기 전에 401.
+  // 그 안에서는 API 상한(로그인 경로 1MB)이 413.
   const origin = new URL(page.url()).origin;
-  expect((await page.request.post('/api/auth/invite', { headers: { origin, 'content-type': 'application/octet-stream' }, data: Buffer.alloc(50 * 1024 * 1024 + 2) })).status()).toBe(413);
+  expect((await page.request.post('/api/auth/invite', { headers: { origin, 'content-type': 'application/octet-stream' }, data: Buffer.alloc(3 * 1024 * 1024 + 2) })).status()).toBe(413);
+  expect((await page.request.put('/api/documents/resume', { headers: { origin, 'content-type': 'application/zip', cookie: '' }, data: Buffer.alloc(1024) })).status()).toBe(401);
   expect((await page.request.post('/api/auth/invite', { headers: { origin, 'content-type': 'application/json' }, data: Buffer.alloc(2 * 1024 * 1024, 0x20) })).status()).toBe(413);
   // 서류 업로드용 이진 parser도 로그인 없는 경로에서는 1MB 상한을 따른다(50MB는 서류 업로드 route만).
   expect((await page.request.post('/api/auth/invite', { headers: { origin, 'content-type': 'application/octet-stream' }, data: Buffer.alloc(2 * 1024 * 1024) })).status()).toBe(413);

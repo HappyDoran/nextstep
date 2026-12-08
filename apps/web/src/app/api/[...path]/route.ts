@@ -14,8 +14,17 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
     // Origin: null 같은 값은 URL이 아니라 403으로 거절한다.
     if (!from || !URL.canParse(from) || new URL(from).host !== request.headers.get('host')) return Response.json({ message: '요청을 확인하세요.' }, { status: 403 });
   }
-  // 큰 본문은 받기 전에 거절한다(API 본문 상한 = 서류 업로드 상한 + 1, 서류 화면은 413을 크기 초과로 안내한다).
-  if (Number(request.headers.get('content-length')) > UPLOAD_MAX_BYTES + 1) return Response.json({ message: '파일이 너무 큽니다.' }, { status: 413 });
+  // 본문은 메모리에 모은 뒤 넘기므로 받기 전에 크기를 정한다. 선언 크기(content-length)가 없으면 411, 상한을 넘으면 413
+  // (서류 업로드 route만 50MB, 나머지는 가장 큰 JSON 경로인 지원 건 가져오기 3MB). 서류 업로드는 세션 쿠키가 없으면 받지 않는다.
+  // 로그인 없이 큰 본문을 보내 웹 서버 메모리를 채우는 것을 막는다(2026-12-08 앱 코드 보안 점검).
+  const body = request.method !== 'GET' && request.method !== 'DELETE';
+  if (body) {
+    const upload = request.method === 'PUT' && /^documents\/[a-z]+$/.test(path);
+    const size = request.headers.get('content-length');
+    if (size === null || !/^\d+$/.test(size)) return Response.json({ message: '요청을 확인하세요.' }, { status: 411 });
+    if (Number(size) > (upload ? UPLOAD_MAX_BYTES + 1 : 3 * 1024 * 1024 + 1)) return Response.json({ message: '요청 본문이 너무 큽니다.' }, { status: 413 });
+    if (upload && !/(^|;\s*)ns_session=/.test(request.headers.get('cookie') ?? '')) return Response.json({ message: '로그인이 필요합니다.' }, { status: 401 });
+  }
   const headers: Record<string, string> = {};
   // x-forwarded-for: API가 로그인 경로 횟수 제한에 접속 주소를 쓴다(Tailscale Funnel이 붙인 값).
   for (const name of ['cookie', 'content-type', 'x-filename', 'x-forwarded-for']) {
@@ -27,16 +36,13 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
     const response = await fetch(new URL(`/${path}${new URL(request.url).search}`, ORIGIN), {
       method: request.method,
       headers,
-      // 이력서 파일처럼 이진 본문도 그대로 전달한다. 웹 서버 메모리에 모으지 않고 흘려보내 API의 본문 상한(로그인 경로 1MB)이
-      // 크기를 판정하게 한다(로그인 없이 수 GB 본문을 보내 웹 서버 메모리를 채우는 것을 막는다).
-      body: request.method === 'GET' || request.method === 'DELETE' ? null : request.body,
-      duplex: 'half',
+      // 이력서 파일처럼 이진 본문도 그대로 전달한다(위에서 정한 크기 안에서만 읽는다).
+      body: body ? await request.arrayBuffer() : null,
       cache: 'no-store',
       redirect: 'manual',
-      // 서류 변환(이미지 쪽 글자 인식 최대 40초)·AI 처리는 오래 걸릴 수 있다. 본문을 흘려보내므로 이 시간에 브라우저 업로드도
-      // 들어가 서류 업로드는 10분으로 둔다(화면의 UPLOAD와 같다).
-      signal: AbortSignal.timeout(request.method === 'PUT' && /^documents\/[a-z]+$/.test(path) ? 600_000 : 120_000),
-    } as RequestInit); // duplex(본문 스트림 전송에 필요)가 DOM 타입에 없다.
+      // 서류 변환(이미지 쪽 글자 인식 최대 40초)·AI 처리는 오래 걸릴 수 있다(본문을 다 받은 뒤부터 잰다).
+      signal: AbortSignal.timeout(120_000),
+    });
     // 개인 자료 응답은 브라우저에 남기지 않는다(서버가 정한 cache-control을 그대로, 없으면 no-store).
     const out = new Headers({ 'content-type': response.headers.get('content-type') ?? 'application/json', 'cache-control': response.headers.get('cache-control') ?? 'no-store' });
     // 구글 로그인 콜백은 진행 상태 쿠키 삭제와 세션 쿠키를 함께 보내므로 쿠키를 하나씩 옮긴다.

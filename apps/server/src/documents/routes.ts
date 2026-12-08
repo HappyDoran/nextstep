@@ -48,7 +48,8 @@ export function registerDocuments(app: FastifyInstance, db: DatabaseSync, filesD
 
   // 교체: 새 문서 변환이 성공해야 새 버전을 활성으로 바꾸고 이전 버전은 비활성으로 남긴다. 실패하면 기존 문서를 그대로 둔다.
   // kind별 DOCUMENT_VERSION_MAX개를 넘는 오래된 비활성 버전은 원본과 함께 지운다.
-  app.put('/documents/:kind', { bodyLimit: ZIP_MAX_BYTES + 1 }, async (request, reply) => {
+  // 50MB 본문을 받기 전에(onRequest) 로그인을 확인한다. 로그인 없이 큰 본문을 여러 번 보내 API 메모리를 채우지 못하게 한다.
+  app.put('/documents/:kind', { bodyLimit: ZIP_MAX_BYTES + 1, onRequest: async (request, reply) => { if (!requireUser(db, request, reply)) return reply; } }, async (request, reply) => {
     const user = requireUser(db, request, reply);
     if (!user) return reply;
     const kind = kindOf(request.params);
