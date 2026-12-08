@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, Trash2 } from 'lucide-react';
 import { Banner, Button, FileInput, Loading, Segmented, Tag, Textarea, useConfirm } from '@nextstep/design-system';
 import { documentVersionSchema, resumeSchema, resumeFailureSchema, DOCUMENT_VERSION_MAX, type DocumentKind, type Me, type Resume } from '@nextstep/contracts';
-import { call, RequestError, SLOW, useDocument, useWhen } from '../api-client';
+import { call, RequestError, UPLOAD, useDocument, useWhen } from '../api-client';
 
 const FAILURES: Record<string, string> = {
   unsupported_type: 'PDF·MD·Notion ZIP 파일만 등록할 수 있습니다.',
@@ -27,8 +27,8 @@ async function upload(kind: DocumentKind, file: File) {
     method: 'PUT',
     headers: { 'content-type': name.endsWith('.pdf') ? 'application/pdf' : name.match(/\.(md|markdown)$/) ? 'text/markdown' : name.endsWith('.zip') ? 'application/zip' : 'application/octet-stream', 'x-filename': encodeURIComponent(file.name) },
     body: file,
-    // 이미지 쪽 글자 인식(OCR)이 있으면 오래 걸린다.
-    signal: AbortSignal.timeout(SLOW),
+    // 느린 망의 큰 파일 업로드와 이미지 쪽 글자 인식(OCR)이 있으면 오래 걸린다.
+    signal: AbortSignal.timeout(UPLOAD),
   });
   const keep = `기존 ${DOCUMENT_NAMES[kind]}는 유지됩니다.`;
   if (response.status === 422 || response.status === 415) {

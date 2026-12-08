@@ -33,8 +33,9 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
       duplex: 'half',
       cache: 'no-store',
       redirect: 'manual',
-      // 서류 변환(이미지 쪽 글자 인식 최대 40초)·AI 처리는 오래 걸릴 수 있다.
-      signal: AbortSignal.timeout(120_000),
+      // 서류 변환(이미지 쪽 글자 인식 최대 40초)·AI 처리는 오래 걸릴 수 있다. 본문을 흘려보내므로 이 시간에 브라우저 업로드도
+      // 들어가 서류 업로드는 10분으로 둔다(화면의 UPLOAD와 같다).
+      signal: AbortSignal.timeout(request.method === 'PUT' && /^documents\/[a-z]+$/.test(path) ? 600_000 : 120_000),
     } as RequestInit); // duplex(본문 스트림 전송에 필요)가 DOM 타입에 없다.
     // 개인 자료 응답은 브라우저에 남기지 않는다(서버가 정한 cache-control을 그대로, 없으면 no-store).
     const out = new Headers({ 'content-type': response.headers.get('content-type') ?? 'application/json', 'cache-control': response.headers.get('cache-control') ?? 'no-store' });

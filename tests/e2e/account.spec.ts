@@ -74,6 +74,8 @@ test('미등록 구글 계정은 코드 입력 화면에서 이어지고, 받은
   const origin = new URL(page.url()).origin;
   expect((await page.request.post('/api/auth/invite', { headers: { origin, 'content-type': 'application/octet-stream' }, data: Buffer.alloc(50 * 1024 * 1024 + 2) })).status()).toBe(413);
   expect((await page.request.post('/api/auth/invite', { headers: { origin, 'content-type': 'application/json' }, data: Buffer.alloc(2 * 1024 * 1024, 0x20) })).status()).toBe(413);
+  // 서류 업로드용 이진 parser도 로그인 없는 경로에서는 1MB 상한을 따른다(50MB는 서류 업로드 route만).
+  expect((await page.request.post('/api/auth/invite', { headers: { origin, 'content-type': 'application/octet-stream' }, data: Buffer.alloc(2 * 1024 * 1024) })).status()).toBe(413);
   expect((await page.request.post('/api/auth/invite', { headers: { origin }, data: { code: 'x' } })).status()).toBe(400);
 
   // 없는 주소는 공통 안내 화면을 보여 준다.
