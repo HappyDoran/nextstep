@@ -157,6 +157,10 @@ test('구글 로그인은 state가 맞아야 하고, 기존 비밀번호 계정�
     app = createApp(path);
     const unlinked = await signIn(app, 'old@example.com').catch(error => error);
     assert.ok(unlinked.pending, 'ns_pending 대기 쿠키를 받아야 한다');
+    // 코드를 입력해도 같은 이메일 계정이 있어 가입·연결되지 않고 운영자 문의 안내를 받는다.
+    const joined = await app.inject({ method: 'POST', url: '/auth/invite', headers: { cookie: unlinked.pending }, payload: { code: invite(path) } });
+    assert.equal(joined.statusCode, 409);
+    assert.match(joined.json().message, /자동으로 연결할 수 없습니다\. 운영자에게 문의하세요/);
     const check = new DatabaseSync(path);
     assert.deepEqual({ ...check.prepare("SELECT password_hash, google_sub FROM users WHERE id = 'old'").get() }, { password_hash: '', google_sub: null });
     check.close();
