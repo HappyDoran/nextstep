@@ -136,7 +136,7 @@ test('Discord 알림을 보내지 못하면 요청하지 않은 것으로 두고
   } finally { discord.fails = false; await app.close(); rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('구글 로그인은 state가 맞아야 하고, 기존 비밀번호 계정은 같은 이메일의 첫 로그인에서 연결된다', async () => {
+test('구글 로그인은 state가 맞아야 하고, 기존 비밀번호 계정은 같은 이메일이어도 자동으로 연결되지 않는다', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'nextstep-google-'));
   const path = join(dir, 'db.sqlite');
   let app = createApp(path);
@@ -150,15 +150,15 @@ test('구글 로그인은 state가 맞아야 하고, 기존 비밀번호 계정�
     await rejected(app.inject({ url: `/auth/google/callback?code=${b64('warmup@example.com')}&state=wrong`, headers: { cookie } }), 'failed');
     await rejected(app.inject({ url: `/auth/google/callback?code=${b64('warmup@example.com')}&state=${location.searchParams.get('state')}` }), 'failed');
     await app.close();
-    // 비밀번호 시절(DB 버전 16) 계정: 버전 17 이행이 비밀번호 해시를 지우고, 구글 로그인이 같은 계정에 연결한다.
+    // 비밀번호 시절(DB 버전 16) 계정: 버전 17 이행이 비밀번호 해시를 지운다. 같은 이메일의 구글 로그인은 그 계정에 붙지 않고 미등록(코드 입력 대기)이다.
     const raw = new DatabaseSync(path);
     raw.exec("INSERT INTO users (id, email, password_hash, created_at) VALUES ('old', 'old@example.com', 'scrypt$x', '2026-01-01'); PRAGMA user_version = 16; DROP TABLE pending_logins; ALTER TABLE invites DROP COLUMN google_sub; DROP INDEX users_google_sub; DROP TABLE login_codes; ALTER TABLE users DROP COLUMN google_sub;");
     raw.close();
     app = createApp(path);
-    const a = await signIn(app, 'OLD@example.com');
-    assert.equal((await app.inject({ url: '/auth/me', headers: { cookie: a } })).json().id, 'old');
+    const unlinked = await signIn(app, 'old@example.com').catch(error => error);
+    assert.ok(unlinked.pending, 'ns_pending 대기 쿠키를 받아야 한다');
     const check = new DatabaseSync(path);
-    assert.deepEqual({ ...check.prepare("SELECT password_hash, google_sub FROM users WHERE id = 'old'").get() }, { password_hash: '', google_sub: 'sub-old@example.com' });
+    assert.deepEqual({ ...check.prepare("SELECT password_hash, google_sub FROM users WHERE id = 'old'").get() }, { password_hash: '', google_sub: null });
     check.close();
   } finally { await app.close(); rmSync(dir, { recursive: true, force: true }); }
 });

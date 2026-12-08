@@ -292,7 +292,7 @@ export function openDatabase(filename: string) {
     }
     if (version < 17) {
       // 구글 로그인 전환(기획서 0.2.12): 이메일·비밀번호 로그인을 없앤다. 계정은 구글 sub로 찾고,
-      // 기존 계정은 같은 이메일의 첫 구글 로그인에서 연결한다. 비밀번호 해시는 덮어써 지운다(열은 호환용으로 빈 값).
+      // 기존 계정은 같은 이메일의 첫 구글 로그인에서 연결했다(미연결 계정이 없어 2026-12-08 그 경로를 지움). 비밀번호 해시는 덮어써 지운다(열은 호환용으로 빈 값).
       // login_codes: 데스크톱 앱이 기본 브라우저 로그인 결과를 넘겨받는 1회용 코드(해시만, 2분).
       db.exec(`ALTER TABLE users ADD COLUMN google_sub TEXT;
         CREATE UNIQUE INDEX users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL;

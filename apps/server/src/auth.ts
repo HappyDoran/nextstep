@@ -80,12 +80,9 @@ async function googleIdentity(google: Google, code: string, verifier: string): P
   }
 }
 
-// 구글 sub로 계정을 찾고, 없으면 같은 이메일의 아직 연결 안 된 계정(비밀번호 시절 계정)을 연결한다. 없으면 미등록이다.
+// 계정은 구글 sub로만 찾는다. 없으면 미등록이다.
 function findUser(db: DatabaseSync, identity: Identity) {
-  const bySub = db.prepare('SELECT id FROM users WHERE google_sub = ?').get(identity.sub) as { id: string } | undefined;
-  if (bySub) return bySub.id;
-  const byEmail = db.prepare('UPDATE users SET google_sub = ? WHERE email = ? AND google_sub IS NULL RETURNING id').get(identity.sub, identity.email) as { id: string } | undefined;
-  return byEmail?.id;
+  return (db.prepare('SELECT id FROM users WHERE google_sub = ?').get(identity.sub) as { id: string } | undefined)?.id;
 }
 type Identity = { sub: string; email: string };
 
