@@ -23,7 +23,9 @@ export function registerDocuments(app: FastifyInstance, db: DatabaseSync, filesD
   const find = (userId: string, kind: DocumentKind) => db.prepare('SELECT * FROM documents WHERE user_id = ? AND kind = ? AND active = 1').get(userId, kind) as Row | undefined;
   const findVersion = (userId: string, kind: DocumentKind, id: string) => db.prepare('SELECT * FROM documents WHERE id = ? AND user_id = ? AND kind = ?').get(id, userId, kind) as Row | undefined;
 
-  app.addContentTypeParser(['application/pdf', 'text/markdown', 'application/zip', 'application/octet-stream'], { parseAs: 'buffer', bodyLimit: ZIP_MAX_BYTES + 1 }, (_req, body, done) => done(null, body));
+  // parser에는 상한을 두지 않아 서버 기본(1MB)을 따르고, 서류 업로드 route만 자기 bodyLimit으로 넓힌다.
+  // parser에 50MB를 주면 로그인 없는 경로(/auth/invite 등)도 이진 본문을 50MB까지 받는다.
+  app.addContentTypeParser(['application/pdf', 'text/markdown', 'application/zip', 'application/octet-stream'], { parseAs: 'buffer' }, (_req, body, done) => done(null, body));
 
   app.get('/documents/:kind', async (request, reply) => {
     const user = requireUser(db, request, reply);
@@ -46,7 +48,8 @@ export function registerDocuments(app: FastifyInstance, db: DatabaseSync, filesD
 
   // 교체: 새 문서 변환이 성공해야 새 버전을 활성으로 바꾸고 이전 버전은 비활성으로 남긴다. 실패하면 기존 문서를 그대로 둔다.
   // kind별 DOCUMENT_VERSION_MAX개를 넘는 오래된 비활성 버전은 원본과 함께 지운다.
-  app.put('/documents/:kind', { bodyLimit: ZIP_MAX_BYTES + 1 }, async (request, reply) => {
+  // 50MB 본문을 받기 전에(onRequest) 로그인을 확인한다. 로그인 없이 큰 본문을 여러 번 보내 API 메모리를 채우지 못하게 한다.
+  app.put('/documents/:kind', { bodyLimit: ZIP_MAX_BYTES + 1, onRequest: async (request, reply) => { if (!requireUser(db, request, reply)) return reply; } }, async (request, reply) => {
     const user = requireUser(db, request, reply);
     if (!user) return reply;
     const kind = kindOf(request.params);

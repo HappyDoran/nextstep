@@ -20,6 +20,8 @@ export class RequestError extends Error {
 
 /** 로컬 LLM·메일함을 기다리는 요청의 제한 시간. 동일 출처 경유 route의 API 대기 시간(120초)과 같다. */
 export const SLOW = 120_000;
+/** 서류 업로드 제한 시간(업로드 + 변환). 동일 출처 경유 route의 서류 업로드 대기 시간(10분)과 같다. */
+export const UPLOAD = 600_000;
 
 // 동일 출처 API 경유 호출. 응답 계약 검증은 호출하는 쪽이 schema로 한다. 기본 10초, 오래 걸리는 요청은 timeout으로 늘린다.
 export async function call(path: string, init?: RequestInit & { messages?: Record<number, string>; timeout?: number }) {

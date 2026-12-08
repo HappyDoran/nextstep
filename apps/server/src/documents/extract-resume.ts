@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import type { z } from 'zod';
-import type { resumeFailureSchema } from '@nextstep/contracts';
+import { UPLOAD_MAX_BYTES, type resumeFailureSchema } from '@nextstep/contracts';
 import { dirname, extname, join } from 'node:path';
 import { getDocument, PasswordException } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { ocrPdfPages } from './ocr.js';
@@ -8,7 +8,7 @@ import { readZipMarkdown } from './zip.js';
 
 // 기술 설계 D: 서류는 모두 MD 텍스트로 바꿔 저장·분석한다. PDF·MD 20MB, Notion ZIP 50MB.
 export const RESUME_MAX_BYTES = 20 * 1024 * 1024;
-export const ZIP_MAX_BYTES = 50 * 1024 * 1024;
+export const ZIP_MAX_BYTES = UPLOAD_MAX_BYTES;
 const DEFAULT_TIMEOUT_MS = 15_000;
 // 글자 없는 쪽 OCR에 쓰는 시간 상한(쪽당 약 4초). 남은 쪽은 경고로 알린다.
 const OCR_TIMEOUT_MS = 40_000;

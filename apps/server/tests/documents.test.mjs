@@ -27,6 +27,8 @@ test('이력서 등록·교체·실패 시 기존 유지·삭제와 사용자별
     const a = await signup(app, path, 'a@example.com');
     const b = await signup(app, path, 'b@example.com');
     assert.equal((await app.inject({ url: '/documents/resume', headers: { cookie: a } })).statusCode, 404);
+    // 로그인 없는 업로드는 본문을 받기 전에 401(상한을 넘는 본문이어도 413이 아니라 401).
+    assert.equal((await upload(app, '', Buffer.alloc(50 * 1024 * 1024 + 2), '큰.zip', 'application/zip')).statusCode, 401);
     const first = await upload(app, a, fixture('resume-text.pdf'), '이력서.pdf');
     assert.equal(first.statusCode, 200, first.body);
     assert.match(first.json().text, /프론트엔드 개발자 경력 3년/);
