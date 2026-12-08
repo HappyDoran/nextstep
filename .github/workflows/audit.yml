@@ -6,7 +6,7 @@ on:
     - cron: '0 0 * * 1' # 매주 월요일 09:00(한국 시간)
   workflow_dispatch:
   push:
-    paths: [pnpm-lock.yaml]
+    paths: [pnpm-lock.yaml, .github/workflows/audit.yml]
 permissions:
   contents: read
 jobs:
