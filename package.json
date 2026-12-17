@@ -17,7 +17,8 @@
     "test:e2e": "playwright test",
     "structure:check": "node scripts/check-structure.mjs",
     "distill": "pnpm --filter @nextstep/server distill",
-    "check": "pnpm structure:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "secrets:check": "node scripts/check-secrets.mjs --all",
+    "check": "pnpm structure:check && pnpm secrets:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "prepare": "node scripts/install-hooks.mjs"
   },
   "devDependencies": {
