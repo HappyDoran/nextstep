@@ -1,13 +1,39 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
+  "modules": [
+    "core",
+    "stack/nextjs-fastify",
+    "spec/discovery",
+    "spec/common",
+    "design-system",
+    "team/solo"
+  ],
+  "vars": {
+    "SLUG": "nextstep",
+    "REQ_DOC": "docs/spec/기획서.md"
+  },
   "files": {
-    "scripts/check-structure.mjs": "eefa409d11e19049df4fa73e6cf303a70b3f75e0519864227bc8a3207334fff4",
+    "scripts/check-structure.mjs": "66aef4a6d57cfb27bbd1a5095681f8ab44817c7b6127b2fdff367834d75513c8",
     "scripts/check-commit.mjs": "50f0bcc5a8174a5def1710927373115740e63a45cc8ed6450245ee5330644869",
     "scripts/check-secrets.mjs": "346170dbeea71403a361df8882018e3e79d3f20ea926a0986e0bf2871f3e7894",
     "scripts/install-hooks.mjs": "542cfd575aaeed76dea054c19bb68430cb28de360de4e1d2214dd8c4d1f075ef",
+    ".githooks/pre-commit": "fd7dcb214d69ddaed8ce4a5a7f0de61c2846421fd564f790177b4abd292f0b04",
     ".githooks/commit-msg": "355a643f64164cf6d1353d1f1f69c7b36a694887008908fcb29a89f678b38b30",
-    "tests/harness/structure.test.mjs": "8e6c982f318405cc29c9053c09e99a60a9ccc6c58411acae36630813574c8b15",
+    "tests/harness/structure.test.mjs": "d388ac9943333ddabba9bff86647bd920626d85dbdc4a82de8fd4684a453de9b",
     "tests/harness/secrets.test.mjs": "2e1b5df6da72ce7847c364d7a228b9f20fe6e9f51c8da5920adf8db0a3fe02a9",
-    ".githooks/pre-commit": "fd7dcb214d69ddaed8ce4a5a7f0de61c2846421fd564f790177b4abd292f0b04"
+    ".codex/skills/nextstep-commit/SKILL.md": "b862525ac93443d2643c83ca299b7b440ee3181a59207ed5c8bfc505cf1a72fb",
+    ".codex/skills/nextstep-doc-policy/SKILL.md": "183878a00ea53e6e22c093c51d89c404ce8c816f3a12b30515501ebc1560a4a9",
+    ".codex/skills/nextstep-review/SKILL.md": "5c92249afdd8016d915791750db60dce400f1ff06b7bca21a2a553c0c5a1319f",
+    ".codex/skills/nextstep-structure/SKILL.md": "65c155a72f8ae69d2d7d0d75ff4478d9e8da794f18e3c18185cc197386e4e148",
+    ".codex/skills/nextstep-testing/SKILL.md": "32d1163b8585d50df0036b269c604c867a7c9ca3c45da84202e33ade8ee65792",
+    ".codex/skills/nextstep-spec-discovery/SKILL.md": "142f4ee67aceac6c107e92927275ff2cc0d77587195bc24fd61c95704652f2d1",
+    ".codex/skills/nextstep-backlog/SKILL.md": "7564526072eddd4d8f44cd4b7a3ea70bd1746aa7634f821d1862a3c9420db23f",
+    ".codex/skills/nextstep-design-system/SKILL.md": "d6b79ad6bc1fdfefa914d814bb055d9e0e98b183c05cee16d0a7e51a0ea11f1b",
+    ".codex/skills/nextstep-parallel/SKILL.md": "9cb1ec0142d3b92390664869ac1f2d0fbc16194ed27fe571a7d0fca080272f1e",
+    ".codex/agents/nextstep-backend.md": "dd011dcb480115c40d406d6b54f0abd7695ae29f51aaad68c2737fab17c2891e",
+    ".codex/agents/nextstep-designer.md": "b4bda46d92bdaae1445ce809814bdb596f69db6f1663fc8b419fcb7d1979111c",
+    ".codex/agents/nextstep-frontend.md": "16afdc75d3e811ce70b3127746509a5a23ad7b4e367c5ca316765fe54dd3ea37",
+    ".codex/agents/nextstep-planner.md": "493eb7dab7b3817e3c69740e638672072e5c23d7dc5247345c07a49be969230e",
+    ".codex/agents/nextstep-prompt-engineer.md": "7e5a45291fee2c42500551c2f3159197ca7861b1bd9592cfa44c4c9942973ef7"
   }
 }
