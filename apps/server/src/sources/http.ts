@@ -54,8 +54,3 @@ export function htmlText(html: string): { text: string } | { code: BodyFailure }
   if (text.length >= 100) return { text };
   return { code: /<img\b/i.test(html) ? 'body_image_only' : 'body_missing' };
 }
-
-export function nextData(html: string): unknown {
-  const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
-  return m ? JSON.parse(m[1]!) : undefined;
-}

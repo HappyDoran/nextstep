@@ -4,7 +4,12 @@ import { createServer } from 'node:http';
 import { politeGet } from '../dist/sources/http.js';
 import * as wanted from '../dist/sources/wanted.js';
 
-const page = data => `<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: data } })}</script></html>`;
+// 원티드 상세 App Router 모양: RSC 줄 문자열을 여러 push로 나눠 보낸다(실제 페이지도 객체 중간에서 끊긴다).
+const page = data => {
+  const flight = `5:["$","div",null,{"children":["$","$L6",null,${JSON.stringify(data)}]}]\n`;
+  const cut = Math.floor(flight.length / 2);
+  return `<html><script>self.__next_f.push([0])</script>${[flight.slice(0, cut), flight.slice(cut)].map(s => `<script>self.__next_f.push([1,${JSON.stringify(s)}])</script>`).join('')}</html>`;
+};
 
 test('차단 응답을 받은 호스트에는 다시 요청하지 않는다', async () => {
   let hits = 0;
@@ -23,6 +28,7 @@ test('원티드 상세에서 마감·상시·경력·원격·외부 지원 URL�
   const parsed = wanted.parseDetail('1', page({ initialData: base }));
   // 날짜만 오는 마감은 그날 KST 끝으로 본다(UTC 자정으로 읽으면 KST 오전 9시에 마감 처리된다).
   assert.equal(parsed.deadline, '2026-12-01T23:59:59+09:00');
+  assert.equal(wanted.parseDetail('1', page({ initialData: { ...base, due_time: '2026-12-01T00:00:00' } })).deadline, '2026-12-01T23:59:59+09:00');
   assert.equal(parsed.alwaysHire, false);
   assert.deepEqual(parsed.careers, [{ type: 'EXPERIENCED', fromYears: 2, toYears: 6 }]);
   assert.equal(parsed.location, '서울 강남구');
@@ -37,6 +43,9 @@ test('원티드 상세에서 마감·상시·경력·원격·외부 지원 URL�
   assert.equal(always.externalApplyUrl, null);
   assert.equal(always.careers[0].type, 'ANY');
   assert.deepEqual(wanted.parseDetail('2', page({ initialData: base })), { code: 'parse_failed' });
+  // 문자열 안의 중괄호·따옴표는 객체 끝으로 보지 않는다.
+  assert.equal(wanted.parseDetail('1', page({ initialData: { ...base, main_tasks: '"}{ 업무' } })).body.mainTasks, '"}{ 업무');
+  assert.deepEqual(wanted.parseDetail('1', '<html></html>'), { code: 'parse_failed' });
   assert.deepEqual(wanted.listIds('{"data":[{"id":5},{"id":"x"}]}'), ['5']);
 });
 

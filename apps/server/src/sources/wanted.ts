@@ -1,7 +1,7 @@
 // wanted 공개 페이지 해석. 수집 정책(모드)은 호출하는 쪽이 확인한다.
 import type { JobFamily, Profile } from '@nextstep/contracts';
 import type { Career, CollectedPosting, CollectFailure } from './types.js';
-import { kstDeadline, nextData, politeGet } from './http.js';
+import { kstDeadline, politeGet } from './http.js';
 import { careerOk, regionOk } from './filter.js';
 
 export const ORIGIN = 'https://www.wanted.co.kr';
@@ -47,10 +47,28 @@ export function listIds(json: string) {
   return data.map(item => String(item.id)).filter(id => /^\d+$/.test(id));
 }
 
+// 원티드 상세는 2026-12-23께 App Router로 바뀌어 __NEXT_DATA__가 없어졌다. 같은 모양의 initialData가 RSC 스트림(self.__next_f.push) 안에 있어 그 객체만 잘라 읽는다.
+function initialData(html: string): Detail | undefined {
+  const flight = [...html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)].map(m => JSON.parse(m[1]!) as string).join('');
+  const key = '"initialData":';
+  const start = flight.indexOf(`${key}{`) + key.length;
+  if (start < key.length) return undefined;
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < flight.length; i++) {
+    const c = flight[i];
+    if (inString) { if (c === '\\') i++; else if (c === '"') inString = false; }
+    else if (c === '"') inString = true;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) return JSON.parse(flight.slice(start, i + 1)) as Detail;
+  }
+  return undefined;
+}
+
 export function parseDetail(id: string, html: string): WantedPosting | { code: 'parse_failed' } {
   let d: Detail | undefined;
   try {
-    d = (nextData(html) as { props?: { pageProps?: { initialData?: Detail } } } | undefined)?.props?.pageProps?.initialData;
+    d = initialData(html);
   } catch {
     return { code: 'parse_failed' };
   }
@@ -66,7 +84,8 @@ export function parseDetail(id: string, html: string): WantedPosting | { code: '
     title: d.position,
     company: d.company.company_name,
     // 원티드는 마감일 없는 공고를 상시로 표시한다. 이미 닫힌 공고는 마감일이 없으면 확인한 시각을 마감으로 둔다(상시·모집중으로 보이지 않게).
-    deadline: kstDeadline(d.due_time) ?? (d.status === 'active' ? null : new Date().toISOString()),
+    // 새 페이지는 날짜만 있는 마감을 T00:00:00으로 보낸다. 그날 0시에 닫히지 않게 날짜로 읽는다.
+    deadline: kstDeadline(d.due_time?.replace(/T00:00:00$/, '')) ?? (d.status === 'active' ? null : new Date().toISOString()),
     alwaysHire: d.status === 'active' && !d.due_time,
     active: d.status === 'active',
     careers,
