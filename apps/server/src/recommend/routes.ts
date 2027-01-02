@@ -40,8 +40,11 @@ function learned(db: DatabaseSync, userId: string): Learned {
   const applied = new Map<string, Applied>();
   const apps = db.prepare("SELECT company, status, updated_at FROM applications WHERE user_id = ? AND status <> '미지원' ORDER BY updated_at DESC").all(userId) as { company: string; status: string; updated_at: string }[];
   for (const a of apps) { const k = companyKey(a.company); if (k && !applied.has(k)) applied.set(k, { status: a.status, updatedAt: a.updated_at }); }
-  const liked = db.prepare(`SELECT company FROM applications WHERE user_id = ? AND status <> '불합격'
-    UNION SELECT p.company FROM recommendations r JOIN postings p ON p.id = r.posting_id WHERE r.user_id = ? AND p.owner_user_id = ? AND r.feedback = 'up'`).all(userId, userId, userId) as { company: string }[];
+  // 불합격한 회사는 회사 전체를 뺀다: 같은 회사의 다른 지원 건·좋아요가 있어도 올리지 않는다.
+  const rejected = new Set(apps.filter(a => a.status === '불합격').map(a => companyKey(a.company)));
+  const liked = (db.prepare(`SELECT company FROM applications WHERE user_id = ?
+    UNION SELECT p.company FROM recommendations r JOIN postings p ON p.id = r.posting_id WHERE r.user_id = ? AND p.owner_user_id = ? AND r.feedback = 'up'`).all(userId, userId, userId) as { company: string }[])
+    .filter(r => !rejected.has(companyKey(r.company)));
   const disliked = db.prepare(`SELECT DISTINCT p.company FROM recommendations r JOIN postings p ON p.id = r.posting_id
     WHERE r.user_id = ? AND p.owner_user_id = ? AND r.feedback = 'down' AND r.feedback_reason = '회사(규모·분야)'`).all(userId, userId) as { company: string }[];
   return { likedCompanies: liked.map(r => r.company), dislikedCompanies: disliked.map(r => r.company), applied };
@@ -123,16 +126,18 @@ export function registerRecommendations(app: FastifyInstance, db: DatabaseSync) 
     if (!user) return reply;
     const job = latestJob(db, user.id, 'refresh');
     const window = job?.finishedAt ? db.prepare('SELECT started_at FROM jobs WHERE id = ? AND user_id = ?').get(job.id, user.id) as { started_at: string | null } : undefined;
-    const counts = job?.finishedAt && window?.started_at ? db.prepare(`SELECT COALESCE(SUM(classification = '기본'), 0) AS basic, COALESCE(SUM(classification = '도전'), 0) AS challenge
-      FROM recommendations WHERE user_id = ? AND evaluated_at BETWEEN ? AND ?`).get(user.id, window.started_at, job.finishedAt) as { basic: number; challenge: number } : null;
+    // 지원 완료 이상인 공고는 건수에도 넣지 않는다(완료 조건 9).
+    const applied = appliedPostings(db, user.id);
+    const judged = job?.finishedAt && window?.started_at ? (db.prepare(`SELECT r.classification, p.url, p.company, p.title FROM recommendations r JOIN postings p ON p.id = r.posting_id
+      WHERE r.user_id = ? AND p.owner_user_id = ? AND r.evaluated_at BETWEEN ? AND ?`).all(user.id, user.id, window.started_at, job.finishedAt) as { classification: string; url: string; company: string; title: string }[]).filter(p => !applied(p)) : null;
+    const counts = judged && { basic: judged.filter(p => p.classification === '기본').length, challenge: judged.filter(p => p.classification === '도전').length };
     // 상단 막대: 마지막 갱신으로 새로 들어온 공고 수와, 지금 목록에 보이는 기본 추천 수(직접 확인한 미확인 포함, 숨김·마감·지원한 공고 제외).
     const now = Date.now();
-    const applied = appliedPostings(db, user.id);
     const basicNow = new Set((db.prepare(`SELECT p.url, p.company, p.title, p.deadline, p.always_hire FROM recommendations r JOIN postings p ON p.id = r.posting_id
       WHERE r.user_id = ? AND p.owner_user_id = ? AND (r.classification = '기본' OR r.classification = '미확인' AND r.confirmed = 1) AND r.hidden = 0 AND p.closed_at IS NULL`).all(user.id, user.id) as { url: string; company: string; title: string; deadline: string | null; always_hire: number }[])
       .filter(p => (p.always_hire === 1 || !p.deadline || !(Date.parse(p.deadline) <= now)) && !applied(p)).map(p => postingKey(p.company, p.title))).size;
     const collected = job?.finishedAt ? Number((job.result as { collected?: number } | null)?.collected ?? 0) : 0;
-    return latestRefreshSchema.parse({ job, counts: counts ? { basic: Number(counts.basic), challenge: Number(counts.challenge) } : null, overview: job?.finishedAt ? { newPostings: collected, basicNow } : null });
+    return latestRefreshSchema.parse({ job, counts, overview: job?.finishedAt ? { newPostings: collected, basicNow } : null });
   });
 
   app.get<{ Params: { id: string } }>('/jobs/:id', async (request, reply) => {

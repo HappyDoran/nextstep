@@ -480,7 +480,8 @@ test('선호: 제외 회사는 목록에서 빠지고, 관심 회사·선호 기
     assert.deepEqual((await list()).find(i => i.postingId === item.postingId).signals, ['전에 관심 보인 회사', '내 기술: React']);
     // 지원한 회사: 회사 이름이 같은 지원 건의 가장 최근 상태를 보인다. 불합격한 회사는 관심 회사로 올리지 않는다.
     assert.equal(item.applied, null);
-    await s.app.inject({ method: 'PUT', url: `/recommendations/${item.postingId}/feedback`, headers: { cookie: a }, payload: { feedback: null } });
+    // 불합격은 회사 전체를 뺀다: 좋아요·같은 회사 다른 지원 건이 있어도 올리지 않는다.
+    assert.equal((await s.app.inject({ method: 'POST', url: '/applications', headers: { cookie: a }, payload: { company: '(주)가상회사', roleTitle: '다른 직무', status: '지원 완료' } })).statusCode, 201);
     assert.equal((await s.app.inject({ method: 'POST', url: '/applications', headers: { cookie: a }, payload: { company: '가상회사', roleTitle: '예전 지원', status: '불합격' } })).statusCode, 201);
     const rejected = (await list()).find(i => i.postingId === item.postingId);
     assert.equal(rejected.applied.status, '불합격');
@@ -488,11 +489,14 @@ test('선호: 제외 회사는 목록에서 빠지고, 관심 회사·선호 기
     // 지원한 공고는 추천에서 빠지고 지원 현황에서만 본다. '미지원'으로 저장만 한 공고는 남는다.
     const saved = (await s.app.inject({ method: 'POST', url: '/applications', headers: { cookie: a }, payload: { company: item.company, roleTitle: item.title, postingUrl: item.url } })).json();
     assert.ok((await list()).some(i => i.postingId === item.postingId));
-    const basicBefore = (await s.app.inject({ url: '/jobs/latest', headers: { cookie: a } })).json().overview.basicNow;
+    const before = (await s.app.inject({ url: '/jobs/latest', headers: { cookie: a } })).json();
     assert.equal((await s.app.inject({ method: 'PATCH', url: `/applications/${saved.id}`, headers: { cookie: a }, payload: { status: '지원 완료' } })).statusCode, 200);
     assert.ok(!(await list()).some(i => i.postingId === item.postingId));
     assert.equal(item.classification, '기본');
-    assert.equal((await s.app.inject({ url: '/jobs/latest', headers: { cookie: a } })).json().overview.basicNow, basicBefore - 1);
+    const after = (await s.app.inject({ url: '/jobs/latest', headers: { cookie: a } })).json();
+    assert.equal(after.overview.basicNow, before.overview.basicNow - 1);
+    // 갱신 완료 건수에도 지원한 공고를 넣지 않는다(완료 조건 9).
+    assert.equal(after.counts.basic, before.counts.basic - 1);
     assert.equal((await s.app.inject({ method: 'PATCH', url: `/applications/${saved.id}`, headers: { cookie: a }, payload: { status: '미지원' } })).statusCode, 200);
     // 지원 이력은 '미지원' 저장을 빼고 만든다: 더 최근인 미지원 건 대신 예전 불합격을 보인다.
     assert.equal((await list()).find(i => i.postingId === item.postingId).applied.status, '불합격');
