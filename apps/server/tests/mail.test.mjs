@@ -715,6 +715,14 @@ test('링크 없는 메일: 메일이 온 플랫폼의 같은 회사·같은 제
       const reviews = (await s.app.inject({ url: '/reviews', headers: { cookie: a } })).json();
       assert.equal(reviews.find(r => r.platform === '원티드').suggestedApplicationId, null);
       assert.equal(db.prepare("SELECT status FROM applications WHERE id = 's'").get().status, '미지원');
+      // 해석이 앞 [팀명]·끝 (괄호)를 빠뜨려도 그 플랫폼 수집 공고 중 하나만 맞으면 연결한다.
+      assert.equal(mail(4, '사람인', '프론트엔드 엔지니어 신입/경력 채용'), 'applied');
+      assert.equal(db.prepare("SELECT status FROM applications WHERE id = 's'").get().status, '지원 완료');
+      assert.equal(mail(5, '원티드', '[가상] 프론트엔드 엔지니어'), 'created');
+      assert.equal(db.prepare("SELECT count(*) n FROM applications WHERE posting_url = 'https://www.wanted.co.kr/wd/2'").get().n, 1);
+      // 괄호를 떼면 둘이 맞으면 확인받는다.
+      post.run('p3', 'saramin', '3', userId, 'https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=3', '[다른팀] 프론트엔드 엔지니어 신입/경력 채용 (경력)');
+      assert.equal(mail(6, '사람인', '프론트엔드 엔지니어 신입/경력 채용'), 'review');
     } finally { db.close(); }
   } finally { await s.done(); }
 });

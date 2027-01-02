@@ -98,6 +98,7 @@ export function applyMessage(db: DatabaseSync, msg: StoredMessage): Outcome {
 
 // 회사·직무 표기 차이(주식회사·㈜·공백·대소문자)만 지운다. 비슷한 이름을 같다고 보지 않는다.
 export const normalizeName = (value: string) => value.replace(/\(주\)|㈜|주식회사|\s+/g, '').toLowerCase();
+const bareTitle = (value: string) => normalizeName(value.replace(/^\s*\[[^\]]*\]/, '').replace(/\([^()]*\)\s*$/, ''));
 
 // 메일에서 읽은 회사명과 지원 건 회사명이 같은 회사인지. 작은 모델의 오인식(2026-11-15 실제)을 흡수한다:
 // 괄호 속 별칭(케이에이초록마을(KA초록마을)), 앞부분 일치(바로메↔바로메로보틱스, 3글자 이상), 섞인 외국 문자(лект살나무교육↔햇살나무교육, 4글자 이상이 뒤로 포함),
@@ -155,8 +156,16 @@ export function applyInterpretation(db: DatabaseSync, msg: StoredMessage, interp
   const apps = all.filter(a => samePlatform(msg.verdict.platform, a.posting_url));
   // 메일에 공고 링크가 없어도, 메일이 온 플랫폼의 수집 공고 중 회사·공고 제목이 같은 것이 하나뿐이면 그 공고에 지원한 것이다.
   const source = sourceOfPlatform(msg.verdict.platform);
-  const posts = source ? (db.prepare('SELECT url, title, company FROM postings WHERE owner_user_id = ? AND source = ?').all(msg.userId, source) as { url: string; title: string; company: string }[])
-    .filter(p => normalizeName(p.title) === role && sameCompany(p.company, interp.company!)) : [];
+  const companyPosts = source ? (db.prepare('SELECT url, title, company FROM postings WHERE owner_user_id = ? AND source = ?').all(msg.userId, source) as { url: string; title: string; company: string }[])
+    .filter(p => sameCompany(p.company, interp.company!)) : [];
+  let posts = companyPosts.filter(p => normalizeName(p.title) === role);
+  // 로컬 모델이 앞 [팀명]·끝 (괄호)를 빠뜨리거나 사용자가 짧게 적는 경우가 있어(2027-01-02 실제 해석 2/7), 정확 일치가 없으면 양쪽에서 떼고 한 번 더 비교한다.
+  // 여러 건이 맞으면 어느 공고인지 모르므로 확인받는다.
+  if (posts.length === 0) {
+    const bare = bareTitle(interp.roleTitle);
+    posts = bare.length >= 2 ? companyPosts.filter(p => bareTitle(p.title) === bare) : [];
+    if (posts.length > 1) return requestReview(db, verdictMsg, '연결 불명', hint);
+  }
   if (posts.length === 1) {
     const linked = apps.filter(a => a.posting_url === posts[0]!.url);
     if (linked.length === 1) return applyToApplication(db, verdictMsg, linked[0]!);
