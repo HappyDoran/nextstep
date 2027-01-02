@@ -49,4 +49,7 @@ export function searchWords(family: JobFamily, f: Pick<Profile, 'skills'> & Part
   return [...new Set([base!, ...skills.map(s => `${base} ${s}`), ...more])];
 }
 
+// 채용이 아닌 교육·부트캠프 모집은 공고로 받지 않는다(직무별 목록에 섞여 나온다).
+const NOT_HIRING = /교육생|수강생|훈련생|부트캠프|클래스메이트|국비\s*(?:지원|교육)|\d+기\s*모집/;
+export const isNotHiring = (title: string) => NOT_HIRING.test(title);
 export const passesFilter = (p: PostingFacts, f: Profile) => regionOk(p, f) && careerOk(p, f) && employmentOk(p, f) && companyOk(p, f);

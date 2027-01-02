@@ -12,7 +12,8 @@ import { extractRequirements, REQUIREMENTS_PROMPT_VERSION, type Requirements } f
 import { extractCandidate, CANDIDATE_PROMPT_VERSION, type Candidate } from '../prompts/candidate.js';
 import { classify, RULES_VERSION, type PostingInput } from './classify.js';
 import { reportProgress, type ClaimedJob, type JobOutcome } from './jobs.js';
-import { passesFilter, postingKey } from '../sources/filter.js';
+import { isNotHiring, passesFilter, postingKey } from '../sources/filter.js';
+export { isNotHiring };
 import { aiState, candidateFor, docsKey, isRemote, missingProviders, POSTING_WAIT_MS, postingTaskInput, queueDocuments, queuePosting, saveRequirements, saveSample, teacherHints, waitTasks, type AiState } from '../ai/remote.js';
 import { postingModel } from '../ai/llm.js';
 import { seoulParts } from '../schedule.js';
@@ -23,7 +24,8 @@ import { parseProcess } from '../sources/process.js';
 type Collected = { postings: CollectedPosting[]; failures: CollectFailure[] };
 export type PipelineDeps = {
   collect: Record<'saramin' | 'jobkorea' | 'wanted' | 'jumpit', (f: JobFamily, n: number, p: Profile, skip?: (id: string) => boolean) => Promise<Collected>>;
-  fetchOne: Record<SourceId, (id: string) => Promise<CollectedPosting | CollectFailure>>;
+  // link: 사용자가 링크로 추가한 공고(원티드는 이때만 회사 페이지 직원 수를 받는다).
+  fetchOne: Record<SourceId, (id: string, link?: boolean) => Promise<CollectedPosting | CollectFailure>>;
   // hints: Codex·Claude가 비슷한 공고를 분석한 결과 요약(로컬 모델 참고용, 없으면 빈 문자열).
   extract: (posting: { title: string; company: string; body: string }, hints?: string) => Promise<Requirements>;
   candidate: (text: string) => Promise<Candidate>;
@@ -65,9 +67,6 @@ const LOCAL_EXTRACT_LIMIT = 40;
 // 노출 공고 마감 재확인: 매일 0시(KST) 이 시간보다 오래 확인 안 한 노출 공고를 모두 다시 읽는다(요청당 2.5초, 21시 갱신에서 받은 공고는 건너뜀).
 const RECHECK_AFTER_MS = 3 * 60 * 60_000;
 const RECHECK_HOUR = 0;
-// 채용이 아닌 교육·부트캠프 모집은 공고로 받지 않는다(직무별 목록에 섞여 나온다).
-const NOT_HIRING = /교육생|수강생|훈련생|부트캠프|클래스메이트|국비\s*(?:지원|교육)|\d+기\s*모집/;
-export const isNotHiring = (title: string) => NOT_HIRING.test(title);
 // 실패 원인 코드만 센다(요청 본문은 남기지 않는다).
 const failureCode = (error: unknown) => (error as { code?: string }).code ?? 'internal';
 type Counts = { aiFailures: number; aiFailureCodes: Record<string, number>; localExtracts?: number };
@@ -332,7 +331,7 @@ export function createHandler(db: DatabaseSync, deps: PipelineDeps = defaultDeps
     if (job.kind === 'link') {
       const link = parsePostingLink((job.payload as { url: string }).url);
       if (!link) return { status: '실패', errorCode: 'unsupported_link', result: {} };
-      const fetched = await deps.fetchOne[link.source](link.id);
+      const fetched = await deps.fetchOne[link.source](link.id, true);
       if ('code' in fetched) return { status: '실패', errorCode: `fetch_${fetched.code}`, result: {} };
       const id = upsertPosting(db, fetched, 'link', job.userId);
       waiting.push(...await storeRequirements(db, deps, job.userId, id, await readBody(db, deps, job.userId, id, fetched), counts, ai));

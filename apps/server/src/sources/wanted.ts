@@ -2,7 +2,7 @@
 import type { JobFamily, Profile } from '@nextstep/contracts';
 import type { Career, CollectedPosting, CollectFailure } from './types.js';
 import { kstDeadline, politeGet } from './http.js';
-import { careerOk, regionOk } from './filter.js';
+import { isNotHiring, passesFilter } from './filter.js';
 
 export const ORIGIN = 'https://www.wanted.co.kr';
 export const PER_ROLE = 3;
@@ -120,10 +120,13 @@ async function wantedDetail(id: string): Promise<{ posting: CollectedPosting; co
   };
 }
 
-// 링크 추가·밤 마감 재확인용. 회사 페이지는 받지 않는다(직원 수 null, 저장된 값은 upsertPosting이 지우지 않음).
-export async function fetchWanted(id: string): Promise<CollectedPosting | CollectFailure> {
+// 링크 추가(link)·밤 마감 재확인용. 회사 페이지는 사용자가 직접 고른 링크 추가에서만 받는다
+// (재확인은 직원 수 null, 저장된 값은 upsertPosting이 지우지 않음).
+export async function fetchWanted(id: string, link = false): Promise<CollectedPosting | CollectFailure> {
   const r = await wantedDetail(id);
-  return 'code' in r ? r : r.posting;
+  if ('code' in r) return r;
+  if (link && r.companyId) r.posting.employeeCount = await companyEmployees(r.companyId);
+  return r.posting;
 }
 
 // 회사 페이지(/company/:id, robots 허용)의 직원 수. 국민연금 가입자 수 기준이라 실제보다 적을 수 있다(2027-01-02 확인: 포스타입 58명, source NPS).
@@ -167,8 +170,8 @@ export async function collectWanted(family: JobFamily, limit: number, f: Profile
     if (postings.length >= limit) break;
     const r = await wantedDetail(id);
     if ('code' in r) { failures.push(r); continue; }
-    if (!regionOk(r.posting, f) || !careerOk(r.posting, f)) continue;
-    // 회사 페이지는 필터를 통과한 공고에만 받는다(약관 위험 검토 2027-01-02).
+    // 회사 페이지는 필터를 통과한 공고에만 받는다(약관 위험 검토 2027-01-02). 고용 형태는 본문 추출 전이라 미기재로 통과.
+    if (!passesFilter(r.posting, f) || isNotHiring(r.posting.title)) continue;
     if (r.companyId) r.posting.employeeCount = await companyEmployees(r.companyId);
     postings.push(r.posting);
   }
