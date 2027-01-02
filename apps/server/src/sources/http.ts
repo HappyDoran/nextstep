@@ -51,15 +51,16 @@ export function imageUrls(html: string): string[] {
   return [...new Set(urls.filter(u => u.startsWith('https://')))].slice(0, MAX_BODY_IMAGES);
 }
 
-// 이미지 한 장을 사람 속도로 받는다. 없음(404·410)·이미지 아님·10MB 초과는 다시 받아도 같으니 'gone'(영구 실패),
-// 연결 실패·시간 초과·차단(403·429)·그 밖의 오류 응답은 null(일시 실패)이다.
+// 이미지 한 장을 사람 속도로 받는다. 없음(404·410)·10MB 초과는 다시 받아도 같으니 'gone'(영구 실패),
+// 연결 실패·시간 초과·차단(403·429)·그 밖의 오류 응답·이미지가 아닌 200 응답(차단 페이지·캡차 HTML)은 null(일시 실패)이다.
 export async function politeGetImage(url: string, referer: string): Promise<Uint8Array | 'gone' | null> {
   await new Promise(resolve => setTimeout(resolve, REQUEST_DELAY_MS));
   try {
     const res = await fetch(url, { headers: { 'user-agent': USER_AGENT, accept: 'image/*', referer }, redirect: 'follow', signal: AbortSignal.timeout(20_000) });
     if (res.status === 404 || res.status === 410) return 'gone';
     if (!res.ok) return null;
-    if (!(res.headers.get('content-type') ?? '').startsWith('image/') || Number(res.headers.get('content-length') ?? 0) > 10 * 1024 * 1024) return 'gone';
+    if (!(res.headers.get('content-type') ?? '').startsWith('image/')) return null;
+    if (Number(res.headers.get('content-length') ?? 0) > 10 * 1024 * 1024) return 'gone';
     const bytes = new Uint8Array(await res.arrayBuffer());
     return bytes.length <= 10 * 1024 * 1024 ? bytes : 'gone';
   } catch { return null; }

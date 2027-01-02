@@ -5,19 +5,24 @@ import { politeGetImage } from './http.js';
 // 읽은 글은 조건 추출에만 쓰고 저장하지 않는다. 공고 하나에 최대 2분, 읽은 글이 100자 미만이면 null(본문이 이미지로 남음).
 const POSTING_OCR_MS = 120_000;
 
-// 한 장이라도 일시 실패(받기 실패·차단·tesseract 오류·마감 시간)면 던져 못 읽음(null)과 나눈다. 못 읽음은 모든 이미지를
-// 글자 인식까지 끝냈거나 영구 실패('gone')로 건너뛰었는데 100자 미만일 때뿐이다(호출자가 같은 이미지를 다시 읽지 않게 표시함).
+// 한 장이라도 일시 실패(받기 실패·차단·tesseract 오류)면, 그때까지 읽은 글이 100자 이상이면 그 글을 쓰고 아니면 던져 못 읽음(null)과 나눈다.
+// 못 읽음은 모든 이미지를 글자 인식까지 끝냈거나 영구 실패('gone')로 건너뛰었거나 공고당 2분을 넘겼는데 100자 미만일 때다
+// (호출자가 같은 이미지를 다시 읽지 않게 표시함. 2분을 넘기는 공고는 다시 읽어도 또 넘기므로 영구 실패로 본다).
 export async function imageBodyText(urls: string[], referer: string, ocr = ocrImage): Promise<string | null> {
   const deadline = Date.now() + POSTING_OCR_MS;
   const parts: string[] = [];
+  const body = () => parts.filter(Boolean).join('\n');
   for (const url of urls) {
-    if (Date.now() >= deadline) throw new Error('image_unread');
+    if (Date.now() >= deadline) break;
     const image = await politeGetImage(url, referer);
     if (image === 'gone') continue;
     const text = image && await ocr(image, Math.max(1000, deadline - Date.now()));
-    if (text == null) throw new Error('image_unread');
+    if (text == null) {
+      if (image && Date.now() >= deadline) break;
+      if (body().length >= 100) return body();
+      throw new Error('image_unread');
+    }
     parts.push(cleanOcrText(text));
   }
-  const body = parts.filter(Boolean).join('\n');
-  return body.length >= 100 ? body : null;
+  return body().length >= 100 ? body() : null;
 }

@@ -176,7 +176,7 @@ test('이미지 본문: https 이미지 주소만 앞 6장까지 모으고, 글�
   assert.equal(cleanOcrText('자격요건\n* Figma\n[우데사항]\n우대 사항\n- Go\nSS ==\n~ ㅡ =\n| |l |\n@ 으 ~ ㆍ'), '자격요건\n* Figma\n[우데사항]\n우대 사항\n- Go');
 });
 
-test('이미지 본문: 한 장이라도 일시 실패(받기 실패·차단·글자 인식 오류)면 던지고, 영구 실패(404·이미지 아님)는 읽은 것으로 쳐 못 읽음(null)이다', async () => {
+test('이미지 본문: 일시 실패(받기 실패·차단·이미지 아님·글자 인식 오류)면 읽은 글이 100자 미만일 때 던지고, 영구 실패(404)는 읽은 것으로 쳐 못 읽음(null)이다', async () => {
   const { imageBodyText } = await import('../dist/sources/image-body.js');
   const original = globalThis.fetch;
   const headers = type => ({ get: name => name === 'content-type' ? type : null });
@@ -195,8 +195,13 @@ test('이미지 본문: 한 장이라도 일시 실패(받기 실패·차단·�
     await assert.rejects(imageBodyText(urls(['ok', 'network']), 'https://example.com', short), /image_unread/);
     await assert.rejects(imageBodyText(urls(['blocked']), 'https://example.com', short), /image_unread/);
     await assert.rejects(imageBodyText(urls(['ok']), 'https://example.com', async () => null), /image_unread/);
-    assert.equal(await imageBodyText(urls(['ok', 'missing', 'html']), 'https://example.com', short), null);
-    assert.equal(await imageBodyText(urls(['ok']), 'https://example.com', async () => 'React 실무 경험 3년 이상 '.repeat(8)), ('React 실무 경험 3년 이상 '.repeat(8)).trim());
+    // 200인데 이미지가 아닌 응답(차단 페이지·캡차 HTML)도 일시 실패다.
+    await assert.rejects(imageBodyText(urls(['html']), 'https://example.com', short), /image_unread/);
+    assert.equal(await imageBodyText(urls(['ok', 'missing']), 'https://example.com', short), null);
+    const long = async () => 'React 실무 경험 3년 이상 '.repeat(8);
+    assert.equal(await imageBodyText(urls(['ok']), 'https://example.com', long), ('React 실무 경험 3년 이상 '.repeat(8)).trim());
+    // 뒤쪽 이미지가 일시 실패해도 앞에서 100자 이상 읽었으면 그 글을 쓴다.
+    assert.equal(await imageBodyText(urls(['ok', 'network']), 'https://example.com', long), ('React 실무 경험 3년 이상 '.repeat(8)).trim());
   } finally { globalThis.fetch = original; }
 });
 

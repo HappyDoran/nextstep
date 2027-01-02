@@ -56,18 +56,22 @@ async function readBody(db: DatabaseSync, deps: PipelineDeps, userId: string, po
 // 갱신 시간(2027-01-02: 이미지 공고 30건을 읽은 갱신이 17분→49분): 공고 하나가 서버에서 최대 2분(이미지 6장 × 받기 간격 2.5초 + 글자 인식 약 6.4초)이라
 // 한 번 실행에서 글자를 읽는 공고 수를 묶고, 남은 공고는 조건이 없어 다음 갱신이 다시 받아 읽는다.
 // 이미지를 받아 글자 인식까지 했는데 100자를 못 읽은 공고만 이미지 주소를 남겨 같은 이미지면 다시 읽지 않는다(이미지가 바뀌면 다시 읽음).
-// 한 장이라도 일시 실패(차단·받기 실패·tesseract 오류·마감 시간, imageText가 던짐)면 남기지 않아 다음 갱신이 다시 읽는다.
+// 일시 실패(차단·받기 실패·tesseract 오류, imageText가 던짐)면 'retry'를 남겨 다음 갱신 한 번은 한도에 세지 않고 건너뛰고 그다음 갱신이 다시 읽는다.
+// 수집 순서가 늘 같아 계속 일시 실패하는 앞쪽 공고가 한도를 모두 차지하지 않게 하려는 것이다.
 // 링크로 직접 넣은 공고(force)는 사용자가 다시 읽기를 바란 것이라 표시를 무시한다.
 const IMAGE_POSTING_LIMIT = 10;
+const RETRY_LATER = 'retry';
 async function withImageBody(db: DatabaseSync, deps: PipelineDeps, userId: string, postingId: string, p: CollectedPosting, counts: Counts, force: boolean): Promise<CollectedPosting> {
   if (p.body || p.bodyFailure !== 'body_image_only' || !p.bodyImages?.length) return p;
   const images = p.bodyImages.join('\n');
   const row = db.prepare('SELECT image_text_failed FROM postings WHERE id = ? AND owner_user_id = ?').get(postingId, userId) as { image_text_failed: string | null } | undefined;
+  const mark = (value: string | null) => db.prepare('UPDATE postings SET image_text_failed = ? WHERE id = ? AND owner_user_id = ?').run(value, postingId, userId);
+  if (!force && row?.image_text_failed === RETRY_LATER) { mark(null); return p; }
   if ((!force && row?.image_text_failed === images) || counts.imageReads >= IMAGE_POSTING_LIMIT) return p;
   counts.imageReads++;
   let body: string | null;
-  try { body = await deps.imageText(p.bodyImages, p.url); } catch { return p; }
-  db.prepare('UPDATE postings SET image_text_failed = ? WHERE id = ? AND owner_user_id = ?').run(body ? null : images, postingId, userId);
+  try { body = await deps.imageText(p.bodyImages, p.url); } catch { mark(RETRY_LATER); return p; }
+  mark(body ? null : images);
   return body ? { ...p, body } : p;
 }
 
