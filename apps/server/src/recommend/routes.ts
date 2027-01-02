@@ -47,6 +47,15 @@ function learned(db: DatabaseSync, userId: string): Learned {
   return { likedCompanies: liked.map(r => r.company), dislikedCompanies: disliked.map(r => r.company), applied };
 }
 
+// 지원한 공고는 추천에서 빼고 지원 현황에서만 본다(2027-01-02 사용자 결정). '미지원'으로 저장만 한 공고는 아직 지원 전이라 남긴다.
+// 같은 공고: 공고 주소가 같거나 회사 이름·제목이 같다(다른 출처에 올린 같은 공고, 가져온 지원 기록).
+function appliedPostings(db: DatabaseSync, userId: string) {
+  const rows = db.prepare("SELECT company, role_title, posting_url FROM applications WHERE user_id = ? AND status <> '미지원'").all(userId) as { company: string; role_title: string; posting_url: string | null }[];
+  const urls = new Set(rows.flatMap(r => (r.posting_url ? [r.posting_url] : [])));
+  const keys = new Set(rows.map(r => postingKey(r.company, r.role_title)));
+  return (p: { url: string; company: string; title: string }) => urls.has(p.url) || keys.has(postingKey(p.company, p.title));
+}
+
 function preference(row: Row, profile: Profile | null, past: Learned) {
   if (!profile) return { boost: 0, signals: [] as string[] };
   const signals: string[] = [];
@@ -116,11 +125,12 @@ export function registerRecommendations(app: FastifyInstance, db: DatabaseSync) 
     const window = job?.finishedAt ? db.prepare('SELECT started_at FROM jobs WHERE id = ? AND user_id = ?').get(job.id, user.id) as { started_at: string | null } : undefined;
     const counts = job?.finishedAt && window?.started_at ? db.prepare(`SELECT COALESCE(SUM(classification = '기본'), 0) AS basic, COALESCE(SUM(classification = '도전'), 0) AS challenge
       FROM recommendations WHERE user_id = ? AND evaluated_at BETWEEN ? AND ?`).get(user.id, window.started_at, job.finishedAt) as { basic: number; challenge: number } : null;
-    // 상단 막대: 마지막 갱신으로 새로 들어온 공고 수와, 지금 목록에 보이는 기본 추천 수(숨김·마감 제외).
+    // 상단 막대: 마지막 갱신으로 새로 들어온 공고 수와, 지금 목록에 보이는 기본 추천 수(숨김·마감·지원한 공고 제외).
     const now = Date.now();
-    const basicNow = new Set((db.prepare(`SELECT p.company, p.title, p.deadline, p.always_hire FROM recommendations r JOIN postings p ON p.id = r.posting_id
-      WHERE r.user_id = ? AND p.owner_user_id = ? AND r.classification = '기본' AND r.hidden = 0 AND p.closed_at IS NULL`).all(user.id, user.id) as { company: string; title: string; deadline: string | null; always_hire: number }[])
-      .filter(p => p.always_hire === 1 || !p.deadline || !(Date.parse(p.deadline) <= now)).map(p => postingKey(p.company, p.title))).size;
+    const applied = appliedPostings(db, user.id);
+    const basicNow = new Set((db.prepare(`SELECT p.url, p.company, p.title, p.deadline, p.always_hire FROM recommendations r JOIN postings p ON p.id = r.posting_id
+      WHERE r.user_id = ? AND p.owner_user_id = ? AND r.classification = '기본' AND r.hidden = 0 AND p.closed_at IS NULL`).all(user.id, user.id) as { url: string; company: string; title: string; deadline: string | null; always_hire: number }[])
+      .filter(p => (p.always_hire === 1 || !p.deadline || !(Date.parse(p.deadline) <= now)) && !applied(p)).map(p => postingKey(p.company, p.title))).size;
     const collected = job?.finishedAt ? Number((job.result as { collected?: number } | null)?.collected ?? 0) : 0;
     return latestRefreshSchema.parse({ job, counts: counts ? { basic: Number(counts.basic), challenge: Number(counts.challenge) } : null, overview: job?.finishedAt ? { newPostings: collected, basicNow } : null });
   });
@@ -145,10 +155,11 @@ export function registerRecommendations(app: FastifyInstance, db: DatabaseSync) 
     const profile = profileRow ? profileSchema.parse(JSON.parse(profileRow.data)) : null;
     // 여러 출처의 같은 공고는 하나만 보인다. 사용자가 표시(숨김·피드백)한 쪽을, 없으면 더 좋은 분류(정렬 앞)를 남긴다.
     const past = learned(db, user.id);
+    const applied = appliedPostings(db, user.id);
     const keep = new Map<string, Row>();
     const marked = (row: Row) => row.acquired_by === 'link' || row.hidden === 1 || row.feedback !== null;
     for (const row of rows) { const k = postingKey(row.company, row.title); const cur = keep.get(k); if (!cur || (!marked(cur) && marked(row))) keep.set(k, row); }
-    const items = rows.filter(row => keep.get(postingKey(row.company, row.title)) === row && (!profile || row.acquired_by === 'link' || passesFilter(rowFacts(row), profile))).map(row => {
+    const items = rows.filter(row => keep.get(postingKey(row.company, row.title)) === row && !applied(row) && (!profile || row.acquired_by === 'link' || passesFilter(rowFacts(row), profile))).map(row => {
       const j = JSON.parse(row.judgement) as { met: string[]; unmet: string[]; unknown: string[]; reason: string };
       const pref = preference(row, profile, past);
       return recommendationSchema.parse({

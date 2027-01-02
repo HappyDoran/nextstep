@@ -480,6 +480,15 @@ test('선호: 제외 회사는 목록에서 빠지고, 관심 회사·선호 기
     const rejected = (await list()).find(i => i.postingId === item.postingId);
     assert.equal(rejected.applied.status, '불합격');
     assert.deepEqual(rejected.signals, ['내 기술: React']);
+    // 지원한 공고는 추천에서 빠지고 지원 현황에서만 본다. '미지원'으로 저장만 한 공고는 남는다.
+    const saved = (await s.app.inject({ method: 'POST', url: '/applications', headers: { cookie: a }, payload: { company: item.company, roleTitle: item.title, postingUrl: item.url } })).json();
+    assert.ok((await list()).some(i => i.postingId === item.postingId));
+    const basicBefore = (await s.app.inject({ url: '/jobs/latest', headers: { cookie: a } })).json().overview.basicNow;
+    assert.equal((await s.app.inject({ method: 'PATCH', url: `/applications/${saved.id}`, headers: { cookie: a }, payload: { status: '지원 완료' } })).statusCode, 200);
+    assert.ok(!(await list()).some(i => i.postingId === item.postingId));
+    assert.equal(item.classification, '기본');
+    assert.equal((await s.app.inject({ url: '/jobs/latest', headers: { cookie: a } })).json().overview.basicNow, basicBefore - 1);
+    assert.equal((await s.app.inject({ method: 'PATCH', url: `/applications/${saved.id}`, headers: { cookie: a }, payload: { status: '미지원' } })).statusCode, 200);
     // 제외 회사는 목록에서 빠진다.
     await save({ excludeCompanies: ['가상 회사'] });
     assert.deepEqual(await list(), []);
