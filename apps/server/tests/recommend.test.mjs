@@ -557,6 +557,13 @@ test('본문이 이미지뿐인 공고는 저장할 때 글자를 읽어 조건�
     assert.deepEqual(await again(), []);
     deps.collect.jobkorea = unreadOnly('https://img.example.com/3.png');
     assert.deepEqual(await again(), ['https://img.example.com/3.png']);
+    // 차단·받기 실패처럼 한 장도 못 읽은 일시 실패(imageText가 던짐)는 표시를 남기지 않아 다음 갱신이 다시 읽는다.
+    const read = deps.imageText;
+    deps.imageText = async (urls, referer) => { images.push([urls, referer]); throw new Error('image_unread'); };
+    deps.collect.jobkorea = unreadOnly('https://img.example.com/4.png');
+    assert.deepEqual(await again(), ['https://img.example.com/4.png']);
+    deps.imageText = read;
+    assert.deepEqual(await again(), ['https://img.example.com/4.png']);
   } finally { await s.done(); }
 });
 

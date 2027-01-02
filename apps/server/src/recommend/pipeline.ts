@@ -55,8 +55,8 @@ async function readBody(db: DatabaseSync, deps: PipelineDeps, userId: string, po
 
 // 갱신 시간(2027-01-02: 이미지 공고 30건을 읽은 갱신이 17분→49분): 공고 하나가 서버에서 최대 2분(이미지 6장 × 받기 간격 2.5초 + 글자 인식 약 6.4초)이라
 // 한 번 실행에서 글자를 읽는 공고 수를 묶고, 남은 공고는 조건이 없어 다음 갱신이 다시 받아 읽는다.
-// 100자를 못 읽은 공고는 이미지 주소를 남겨 같은 이미지면 다시 읽지 않는다(이미지가 바뀌면 다시 읽음).
-// ponytail: 이미지 받기 실패도 못 읽음으로 남긴다. 일시 오류로 못 읽은 공고가 보이면 실패 원인을 나눠 남긴다.
+// 이미지를 받아 글자 인식까지 했는데 100자를 못 읽은 공고만 이미지 주소를 남겨 같은 이미지면 다시 읽지 않는다(이미지가 바뀌면 다시 읽음).
+// 한 장도 못 읽은 일시 실패(차단·받기 실패·tesseract 오류, imageText가 던짐)는 남기지 않아 다음 갱신이 다시 읽는다.
 const IMAGE_POSTING_LIMIT = 10;
 async function withImageBody(db: DatabaseSync, deps: PipelineDeps, userId: string, postingId: string, p: CollectedPosting, counts: Counts): Promise<CollectedPosting> {
   if (p.body || p.bodyFailure !== 'body_image_only' || !p.bodyImages?.length) return p;
@@ -64,7 +64,8 @@ async function withImageBody(db: DatabaseSync, deps: PipelineDeps, userId: strin
   const row = db.prepare('SELECT image_text_failed FROM postings WHERE id = ? AND owner_user_id = ?').get(postingId, userId) as { image_text_failed: string | null } | undefined;
   if (row?.image_text_failed === images || (counts.imageReads ?? 0) >= IMAGE_POSTING_LIMIT) return p;
   counts.imageReads = (counts.imageReads ?? 0) + 1;
-  const body = await deps.imageText(p.bodyImages, p.url).catch(() => null);
+  let body: string | null;
+  try { body = await deps.imageText(p.bodyImages, p.url); } catch { return p; }
   db.prepare('UPDATE postings SET image_text_failed = ? WHERE id = ? AND owner_user_id = ?').run(body ? null : images, postingId, userId);
   return body ? { ...p, body } : p;
 }
