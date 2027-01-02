@@ -100,6 +100,17 @@ export function applyMessage(db: DatabaseSync, msg: StoredMessage): Outcome {
 export const normalizeName = (value: string) => value.replace(/\(주\)|㈜|주식회사|\s+/g, '').toLowerCase();
 const TEAM = /^\s*\[[^\]]*\]/;
 const TAIL = /\([^()]*\)\s*$/;
+const team = (t: string) => t.replace(TEAM, '');
+const tail = (t: string) => t.replace(TAIL, '');
+// 해석한 직무 제목이 공고 제목과 같은지. 로컬 모델이 앞 [팀명]·끝 (괄호)를 빠뜨리는 경우가 있어(2027-01-02 실제 해석 2/7) 공고 제목에서만 떼고 비교한다.
+// 해석한 제목에 끝 괄호가 있으면 괄호는 빠뜨린 것이 아니므로 공고 제목의 [팀명]만 뗀다. 해석한 제목 쪽은 떼지 않는다. 메일 해석 평가도 이 함수를 쓴다.
+export function titleMatches(roleTitle: string, postTitle: string) {
+  const role = normalizeName(roleTitle);
+  if (normalizeName(postTitle) === role) return true;
+  if (role.length < 2) return false;
+  const variants = TAIL.test(roleTitle) ? [team(postTitle)] : [team(postTitle), tail(postTitle), tail(team(postTitle))];
+  return variants.some(t => normalizeName(t) === role);
+}
 
 // 메일에서 읽은 회사명과 지원 건 회사명이 같은 회사인지. 작은 모델의 오인식(2026-11-15 실제)을 흡수한다:
 // 괄호 속 별칭(케이에이초록마을(KA초록마을)), 앞부분 일치(바로메↔바로메로보틱스, 3글자 이상), 섞인 외국 문자(лект살나무교육↔햇살나무교육, 4글자 이상이 뒤로 포함),
@@ -160,19 +171,14 @@ export function applyInterpretation(db: DatabaseSync, msg: StoredMessage, interp
   const companyPosts = source ? (db.prepare('SELECT url, title, company FROM postings WHERE owner_user_id = ? AND source = ?').all(msg.userId, source) as { url: string; title: string; company: string }[])
     .filter(p => sameCompany(p.company, interp.company!)) : [];
   let posts = companyPosts.filter(p => normalizeName(p.title) === role);
-  // 로컬 모델이 앞 [팀명]·끝 (괄호)를 빠뜨리는 경우가 있어(2027-01-02 실제 해석 2/7), 정확 일치가 없으면 공고 제목에서만 떼고 한 번 더 비교한다.
-  // 해석한 제목에 끝 괄호가 있으면 괄호는 빠뜨린 것이 아니므로 공고 제목의 [팀명]만 떼고 비교하고, 그래도 없는데 괄호 안만 다른 공고가 있으면 확인받는다.
-  // 해석한 제목 쪽은 떼지 않는다. 여러 건이 맞으면 어느 공고인지 모르므로 공고로는 정하지 않고, 아래 지원 건 직무명 비교로도 못 정하면 확인받는다.
+  // 정확 일치가 없으면 [팀명]·끝 괄호를 뗀 비교(titleMatches)로 한 번 더 찾는다. 해석한 제목에 끝 괄호가 있는데 괄호 안만 다른 공고가 있으면 확인받는다.
+  // 여러 건이 맞으면 어느 공고인지 모르므로 공고로는 정하지 않고, 아래 지원 건 직무명 비교로도 못 정하면 확인받는다.
   let ambiguousPosts = false;
   if (posts.length === 0 && role.length >= 2) {
-    const team = (t: string) => t.replace(TEAM, '');
-    const tail = (t: string) => t.replace(TAIL, '');
-    if (TAIL.test(interp.roleTitle)) {
-      posts = companyPosts.filter(p => normalizeName(team(p.title)) === role);
+    posts = companyPosts.filter(p => titleMatches(interp.roleTitle!, p.title));
+    if (posts.length === 0 && TAIL.test(interp.roleTitle)) {
       const bare = normalizeName(tail(team(interp.roleTitle)));
-      if (posts.length === 0) ambiguousPosts = companyPosts.some(p => TAIL.test(p.title) && normalizeName(tail(team(p.title))) === bare);
-    } else {
-      posts = companyPosts.filter(p => [team(p.title), tail(p.title), tail(team(p.title))].some(t => normalizeName(t) === role));
+      ambiguousPosts = companyPosts.some(p => TAIL.test(p.title) && normalizeName(tail(team(p.title))) === bare);
     }
     if (posts.length > 1) { ambiguousPosts = true; posts = []; }
   }
