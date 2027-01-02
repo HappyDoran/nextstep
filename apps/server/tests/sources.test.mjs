@@ -49,6 +49,33 @@ test('원티드 상세에서 마감·상시·경력·원격·외부 지원 URL�
   assert.deepEqual(wanted.listIds('{"data":[{"id":5},{"id":"x"}]}'), ['5']);
 });
 
+test('원티드 회사 페이지는 필터(제외 회사·채용 아님 포함)를 통과한 공고와 링크 추가에만 받고, 재확인은 받지 않는다', async () => {
+  const detail = (id, location, position = `공고 ${id}`, company = '가상회사') => page({ initialData: { id, position, status: 'active', company: { company_name: company, company_id: 90 + id }, address: { location }, main_tasks: '업무' } });
+  const details = { '/wd/1': detail(1, '부산'), '/wd/2': detail(2, '서울'), '/wd/3': detail(3, '서울', '프론트엔드 부트캠프 5기 교육생 모집'), '/wd/4': detail(4, '서울', '공고 4', '제외회사') };
+  const urls = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async url => {
+    urls.push(new URL(url).pathname);
+    const path = new URL(url).pathname;
+    const text = path.startsWith('/api/') ? '{"data":[{"id":1},{"id":2},{"id":3},{"id":4}]}' : details[path] ?? '"employee":{"total":58}';
+    return { ok: true, status: 200, text: async () => text };
+  };
+  try {
+    const f = { jobFamilies: ['프론트엔드'], experiences: [], regions: ['서울'], remoteOk: false, employmentTypes: [], careerMax: null, skills: [], summary: '', excludeCompanies: ['제외회사'] };
+    const { postings } = await wanted.collectWanted('프론트엔드', 5, f);
+    assert.deepEqual(postings.map(p => [p.sourceId, p.employeeCount]), [['2', 58]]);
+    assert.deepEqual(urls.slice(1), ['/wd/1', '/wd/2', '/company/92', '/wd/3', '/wd/4']);
+    urls.length = 0;
+    // 마감 재확인(링크 아님)은 상세만 읽는다.
+    assert.equal((await wanted.fetchWanted('1')).employeeCount, null);
+    assert.deepEqual(urls, ['/wd/1']);
+    urls.length = 0;
+    // 사용자가 링크로 넣은 공고는 필터와 상관없이 회사 페이지 직원 수를 받는다.
+    assert.equal((await wanted.fetchWanted('1', true)).employeeCount, 58);
+    assert.deepEqual(urls, ['/wd/1', '/company/91']);
+  } finally { globalThis.fetch = original; }
+});
+
 test('사용자 선호 필터: 출처 요청 조건과 수집 후 지역·경력·고용 형태 거르기', async () => {
   const { regionOk, careerOk, employmentOk } = await import('../dist/sources/filter.js');
   const { wantedListQuery } = await import('../dist/sources/wanted.js');

@@ -2,7 +2,7 @@
 import type { JobFamily, Profile } from '@nextstep/contracts';
 import type { Career, CollectedPosting, CollectFailure } from './types.js';
 import { kstDeadline, politeGet } from './http.js';
-import { careerOk, regionOk } from './filter.js';
+import { isNotHiring, passesFilter } from './filter.js';
 
 export const ORIGIN = 'https://www.wanted.co.kr';
 export const PER_ROLE = 3;
@@ -21,7 +21,7 @@ export type WantedPosting = {
   location: string | null;
   remote: boolean | null;
   externalApplyUrl: string | null;
-  // 원티드 상세에는 기업 유형·직원 수가 없다. 직원 수는 회사 페이지에서 따로 읽는다(fetchWanted).
+  // 원티드 상세에는 기업 유형·직원 수가 없다. 직원 수는 회사 페이지에서 따로 읽는다(collectWanted, 필터 통과 공고만).
   companyType: null;
   employeeCount: null;
   companyId: number | null;
@@ -104,17 +104,29 @@ export function parseDetail(id: string, html: string): WantedPosting | { code: '
 }
 
 
-export async function fetchWanted(id: string): Promise<CollectedPosting | CollectFailure> {
+async function wantedDetail(id: string): Promise<{ posting: CollectedPosting; companyId: number | null } | CollectFailure> {
   const page = await politeGet(`${ORIGIN}/wd/${id}`);
   if ('code' in page) return { source: 'wanted', id, code: page.code };
   const p = parseDetail(id, page.text);
   if ('code' in p) return { source: 'wanted', id, code: p.code };
   const body = [`[주요업무]\n${p.body.mainTasks}`, `[자격요건]\n${p.body.requirements}`, `[우대사항]\n${p.body.preferred}`].join('\n\n');
   return {
-    source: 'wanted', sourceId: id, url: p.url, title: p.title, company: p.company, deadline: p.deadline, alwaysHire: p.alwaysHire,
-    location: p.location, remote: p.remote, careers: p.careers, companyType: null, employeeCount: p.companyId ? await companyEmployees(p.companyId) : null, externalApplyUrl: p.externalApplyUrl,
-    body: p.active ? body : null, bodyFailure: p.active ? null : 'closed', processText: p.processText,
+    companyId: p.companyId,
+    posting: {
+      source: 'wanted', sourceId: id, url: p.url, title: p.title, company: p.company, deadline: p.deadline, alwaysHire: p.alwaysHire,
+      location: p.location, remote: p.remote, careers: p.careers, companyType: null, employeeCount: null, externalApplyUrl: p.externalApplyUrl,
+      body: p.active ? body : null, bodyFailure: p.active ? null : 'closed', processText: p.processText,
+    },
   };
+}
+
+// 링크 추가(link)·밤 마감 재확인용. 회사 페이지는 사용자가 직접 고른 링크 추가에서만 받는다
+// (재확인은 직원 수 null, 저장된 값은 upsertPosting이 지우지 않음).
+export async function fetchWanted(id: string, link = false): Promise<CollectedPosting | CollectFailure> {
+  const r = await wantedDetail(id);
+  if ('code' in r) return r;
+  if (link && r.companyId) r.posting.employeeCount = await companyEmployees(r.companyId);
+  return r.posting;
 }
 
 // 회사 페이지(/company/:id, robots 허용)의 직원 수. 국민연금 가입자 수 기준이라 실제보다 적을 수 있다(2027-01-02 확인: 포스타입 58명, source NPS).
@@ -156,8 +168,12 @@ export async function collectWanted(family: JobFamily, limit: number, f: Profile
   if ('code' in list) return { postings, failures: [{ source: 'wanted' as const, code: list.code }] };
   for (const id of listIds(list.text).filter(id => !skip(id)).slice(0, limit * 3)) {
     if (postings.length >= limit) break;
-    const r = await fetchWanted(id);
-    if ('code' in r) failures.push(r); else if (regionOk(r, f) && careerOk(r, f)) postings.push(r);
+    const r = await wantedDetail(id);
+    if ('code' in r) { failures.push(r); continue; }
+    // 회사 페이지는 필터를 통과한 공고에만 받는다(약관 위험 검토 2027-01-02). 고용 형태는 본문 추출 전이라 미기재로 통과.
+    if (!passesFilter(r.posting, f) || isNotHiring(r.posting.title)) continue;
+    if (r.companyId) r.posting.employeeCount = await companyEmployees(r.companyId);
+    postings.push(r.posting);
   }
   return { postings, failures };
 }

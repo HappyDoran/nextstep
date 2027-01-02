@@ -98,6 +98,8 @@ export function applyMessage(db: DatabaseSync, msg: StoredMessage): Outcome {
 
 // 회사·직무 표기 차이(주식회사·㈜·공백·대소문자)만 지운다. 비슷한 이름을 같다고 보지 않는다.
 export const normalizeName = (value: string) => value.replace(/\(주\)|㈜|주식회사|\s+/g, '').toLowerCase();
+const TEAM = /^\s*\[[^\]]*\]/;
+const TAIL = /\([^()]*\)\s*$/;
 
 // 메일에서 읽은 회사명과 지원 건 회사명이 같은 회사인지. 작은 모델의 오인식(2026-11-15 실제)을 흡수한다:
 // 괄호 속 별칭(케이에이초록마을(KA초록마을)), 앞부분 일치(바로메↔바로메로보틱스, 3글자 이상), 섞인 외국 문자(лект살나무교육↔햇살나무교육, 4글자 이상이 뒤로 포함),
@@ -155,8 +157,25 @@ export function applyInterpretation(db: DatabaseSync, msg: StoredMessage, interp
   const apps = all.filter(a => samePlatform(msg.verdict.platform, a.posting_url));
   // 메일에 공고 링크가 없어도, 메일이 온 플랫폼의 수집 공고 중 회사·공고 제목이 같은 것이 하나뿐이면 그 공고에 지원한 것이다.
   const source = sourceOfPlatform(msg.verdict.platform);
-  const posts = source ? (db.prepare('SELECT url, title, company FROM postings WHERE owner_user_id = ? AND source = ?').all(msg.userId, source) as { url: string; title: string; company: string }[])
-    .filter(p => normalizeName(p.title) === role && sameCompany(p.company, interp.company!)) : [];
+  const companyPosts = source ? (db.prepare('SELECT url, title, company FROM postings WHERE owner_user_id = ? AND source = ?').all(msg.userId, source) as { url: string; title: string; company: string }[])
+    .filter(p => sameCompany(p.company, interp.company!)) : [];
+  let posts = companyPosts.filter(p => normalizeName(p.title) === role);
+  // 로컬 모델이 앞 [팀명]·끝 (괄호)를 빠뜨리는 경우가 있어(2027-01-02 실제 해석 2/7), 정확 일치가 없으면 공고 제목에서만 떼고 한 번 더 비교한다.
+  // 해석한 제목에 끝 괄호가 있으면 괄호는 빠뜨린 것이 아니므로 공고 제목의 [팀명]만 떼고 비교하고, 그래도 없는데 괄호 안만 다른 공고가 있으면 확인받는다.
+  // 해석한 제목 쪽은 떼지 않는다. 여러 건이 맞으면 어느 공고인지 모르므로 공고로는 정하지 않고, 아래 지원 건 직무명 비교로도 못 정하면 확인받는다.
+  let ambiguousPosts = false;
+  if (posts.length === 0 && role.length >= 2) {
+    const team = (t: string) => t.replace(TEAM, '');
+    const tail = (t: string) => t.replace(TAIL, '');
+    if (TAIL.test(interp.roleTitle)) {
+      posts = companyPosts.filter(p => normalizeName(team(p.title)) === role);
+      const bare = normalizeName(tail(team(interp.roleTitle)));
+      if (posts.length === 0) ambiguousPosts = companyPosts.some(p => TAIL.test(p.title) && normalizeName(tail(team(p.title))) === bare);
+    } else {
+      posts = companyPosts.filter(p => [team(p.title), tail(p.title), tail(team(p.title))].some(t => normalizeName(t) === role));
+    }
+    if (posts.length > 1) { ambiguousPosts = true; posts = []; }
+  }
   if (posts.length === 1) {
     const linked = apps.filter(a => a.posting_url === posts[0]!.url);
     if (linked.length === 1) return applyToApplication(db, verdictMsg, linked[0]!);
@@ -170,7 +189,7 @@ export function applyInterpretation(db: DatabaseSync, msg: StoredMessage, interp
     && (normalizeName(apps[0]!.role_title).includes(role) || role.includes(normalizeName(apps[0]!.role_title)));
   if (contained) return applyToApplication(db, verdictMsg, apps[0]!);
   // 다른 플랫폼 지원 건만 있어도 새로 만들지 않고 확인받는다.
-  if (exact.length > 1 || all.length > 0) return requestReview(db, verdictMsg, '연결 불명', hint);
+  if (exact.length > 1 || all.length > 0 || ambiguousPosts) return requestReview(db, verdictMsg, '연결 불명', hint);
   // 결과만 있어도 회사·직무·결과가 명확하면 지원 건을 만든다. 실제 지원일은 만들지 않는다.
   const appId = randomUUID();
   const at = now();
