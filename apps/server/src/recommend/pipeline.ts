@@ -46,16 +46,26 @@ export const defaultDeps: PipelineDeps = {
 // 본문이 이미지뿐인 공고는 저장할 때 한 번만 글자를 읽어 조건 추출에 쓴다(이미 분석한 공고는 수집기가 건너뛰어 다시 읽지 않음).
 // 공고의 body_failure는 그대로 body_image_only로 두고, 판정 근거에 '이미지에서 읽은 본문'을 남긴다.
 // 본문(이미지에서 읽은 글 포함)에서 채용 절차를 읽어 둔다. 못 읽으면 이전 값을 지우지 않는다.
-async function readBody(db: DatabaseSync, deps: PipelineDeps, userId: string, postingId: string, p: CollectedPosting) {
-  const full = await withImageBody(p, deps);
+async function readBody(db: DatabaseSync, deps: PipelineDeps, userId: string, postingId: string, p: CollectedPosting, counts: Counts) {
+  const full = await withImageBody(db, deps, userId, postingId, p, counts);
   const process = parseProcess(full.processText, true) ?? parseProcess(full.body);
   if (process) db.prepare('UPDATE postings SET process = ? WHERE id = ? AND owner_user_id = ?').run(JSON.stringify(process), postingId, userId);
   return full;
 }
 
-async function withImageBody(p: CollectedPosting, deps: PipelineDeps): Promise<CollectedPosting> {
+// 갱신 시간(2027-01-02: 이미지 공고 30건을 읽은 갱신이 17분→49분): 공고 하나가 서버에서 최대 2분(이미지 6장 × 받기 간격 2.5초 + 글자 인식 약 6.4초)이라
+// 한 번 실행에서 글자를 읽는 공고 수를 묶고, 남은 공고는 조건이 없어 다음 갱신이 다시 받아 읽는다.
+// 100자를 못 읽은 공고는 이미지 주소를 남겨 같은 이미지면 다시 읽지 않는다(이미지가 바뀌면 다시 읽음).
+// ponytail: 이미지 받기 실패도 못 읽음으로 남긴다. 일시 오류로 못 읽은 공고가 보이면 실패 원인을 나눠 남긴다.
+const IMAGE_POSTING_LIMIT = 10;
+async function withImageBody(db: DatabaseSync, deps: PipelineDeps, userId: string, postingId: string, p: CollectedPosting, counts: Counts): Promise<CollectedPosting> {
   if (p.body || p.bodyFailure !== 'body_image_only' || !p.bodyImages?.length) return p;
+  const images = p.bodyImages.join('\n');
+  const row = db.prepare('SELECT image_text_failed FROM postings WHERE id = ? AND owner_user_id = ?').get(postingId, userId) as { image_text_failed: string | null } | undefined;
+  if (row?.image_text_failed === images || (counts.imageReads ?? 0) >= IMAGE_POSTING_LIMIT) return p;
+  counts.imageReads = (counts.imageReads ?? 0) + 1;
   const body = await deps.imageText(p.bodyImages, p.url).catch(() => null);
+  db.prepare('UPDATE postings SET image_text_failed = ? WHERE id = ? AND owner_user_id = ?').run(body ? null : images, postingId, userId);
   return body ? { ...p, body } : p;
 }
 
@@ -69,7 +79,7 @@ const RECHECK_AFTER_MS = 3 * 60 * 60_000;
 const RECHECK_HOUR = 0;
 // 실패 원인 코드만 센다(요청 본문은 남기지 않는다).
 const failureCode = (error: unknown) => (error as { code?: string }).code ?? 'internal';
-type Counts = { aiFailures: number; aiFailureCodes: Record<string, number>; localExtracts?: number };
+type Counts = { aiFailures: number; aiFailureCodes: Record<string, number>; localExtracts?: number; imageReads?: number };
 function countFailure(counts: Counts, error: unknown) {
   counts.aiFailures++;
   const code = failureCode(error);
@@ -334,7 +344,7 @@ export function createHandler(db: DatabaseSync, deps: PipelineDeps = defaultDeps
       const fetched = await deps.fetchOne[link.source](link.id, true);
       if ('code' in fetched) return { status: '실패', errorCode: `fetch_${fetched.code}`, result: {} };
       const id = upsertPosting(db, fetched, 'link', job.userId);
-      waiting.push(...await storeRequirements(db, deps, job.userId, id, await readBody(db, deps, job.userId, id, fetched), counts, ai));
+      waiting.push(...await storeRequirements(db, deps, job.userId, id, await readBody(db, deps, job.userId, id, fetched, counts), counts, ai));
       await settleRemote(db, deps, job.userId, waiting, counts);
       await judgeFor(db, deps, job.userId, loadUserBasis(db, job.userId) ?? basis, [db.prepare('SELECT * FROM postings WHERE id = ? AND owner_user_id = ?').get(id, job.userId) as PostingRow], counts);
       return { status: counts.aiFailures ? '일부 실패' : '성공', result: { postingId: id, judged: counts.judged, aiFailures: counts.aiFailures, aiFailureCodes: counts.aiFailureCodes } };
@@ -380,7 +390,7 @@ export function createHandler(db: DatabaseSync, deps: PipelineDeps = defaultDeps
         if ((seen.get(key) ?? p.source) !== p.source) { counts.duplicates++; continue; }
         seen.set(key, p.source);
         const id = upsertPosting(db, p, 'auto', job.userId);
-        waiting.push(...await storeRequirements(db, deps, job.userId, id, await readBody(db, deps, job.userId, id, p), counts, ai));
+        waiting.push(...await storeRequirements(db, deps, job.userId, id, await readBody(db, deps, job.userId, id, p, counts), counts, ai));
         counts.collected++;
       }
       progress(index + 1);

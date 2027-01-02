@@ -543,6 +543,35 @@ test('본문이 이미지뿐인 공고는 저장할 때 글자를 읽어 조건�
     const unread = items.find(i => i.title === '못 읽은 이미지 공고');
     assert.equal(unread.classification, '미확인');
     assert.match(unread.reason, /본문이 이미지/);
+    // 못 읽은 공고는 같은 이미지면 다음 갱신에서 다시 읽지 않고, 이미지가 바뀌면 다시 읽는다.
+    const again = async () => {
+      images.length = 0;
+      await s.app.inject({ method: 'POST', url: '/postings/refresh', headers: { cookie: a } });
+      const db2 = openDatabase(s.path);
+      try { await runNext(db2, createHandler(db2, deps)); } finally { db2.close(); }
+      return images.map(([u]) => u[0]);
+    };
+    // (조건을 뽑은 공고 7은 실제 수집기가 건너뛴다.)
+    const unreadOnly = image => async () => ({ postings: [{ ...posting('jobkorea', '8', '못 읽은 이미지 공고', null), bodyFailure: 'body_image_only', bodyImages: [image] }], failures: [] });
+    deps.collect.jobkorea = unreadOnly('https://img.example.com/2.png');
+    assert.deepEqual(await again(), []);
+    deps.collect.jobkorea = unreadOnly('https://img.example.com/3.png');
+    assert.deepEqual(await again(), ['https://img.example.com/3.png']);
+  } finally { await s.done(); }
+});
+
+test('한 번 갱신에서 글자를 읽는 이미지 공고는 10건까지이고 나머지는 다음 갱신이 읽는다', async () => {
+  const s = await setup();
+  try {
+    const a = await s.signup('a@example.com');
+    await s.app.inject({ method: 'POST', url: '/postings/refresh', headers: { cookie: a } });
+    const deps = fakeDeps([]);
+    let reads = 0;
+    deps.collect.jobkorea = async () => ({ postings: Array.from({ length: 12 }, (_, i) => ({ ...posting('jobkorea', `i${i}`, `이미지 공고 ${i}`, null), bodyFailure: 'body_image_only', bodyImages: [`https://img.example.com/${i}.png`] })), failures: [] });
+    deps.imageText = async () => { reads++; return null; };
+    const db = openDatabase(s.path);
+    try { await runNext(db, createHandler(db, deps)); } finally { db.close(); }
+    assert.equal(reads, 10);
   } finally { await s.done(); }
 });
 
