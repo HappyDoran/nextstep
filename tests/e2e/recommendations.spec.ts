@@ -118,17 +118,21 @@ test('추천 목록 표시·관심 없음·지원 현황 저장과 작업 실패
     let downBody: unknown;
     await page.route('**/api/recommendations/p1/feedback', route => { downBody = route.request().postDataJSON(); return route.fulfill({ json: { feedback: 'down', reason: '직무가 달라요', restored: false, hidden: true } }); });
     await card.getByRole('button', { name: '별로예요' }).click();
+    // 저장 뒤 목록을 다시 읽는 응답까지 기다려야 아래에서 바꾼 목록 응답과 섞이지 않는다.
+    const downRefetch = page.waitForResponse(res => new URL(res.url()).pathname === '/api/recommendations');
     await card.getByRole('group', { name: '별로인 이유' }).getByRole('button', { name: '직무가 달라요' }).click();
     await expect.poll(() => downBody).toEqual({ feedback: 'down', reason: '직무가 달라요' });
+    await downRefetch;
     await page.unroute('**/api/recommendations/p1/feedback');
     // 미확인 직접 풀기: 원문에서 조건을 확인했으면 기본으로 보게 표시한다.
+    // 저장 직후 목록을 다시 불러오므로 목록 응답을 먼저 확인된 상태로 바꿔 둔다.
+    await page.route('**/api/recommendations', route => route.fulfill({ json: { items: [{ ...item, confirmed: true }, excluded], lastJob: null } }));
     let confirmBody: unknown;
     await page.route('**/api/recommendations/p1/feedback', route => { confirmBody = route.request().postDataJSON(); return route.fulfill({ json: { feedback: null, reason: null, restored: false, confirmed: true, hidden: false } }); });
     await card.getByRole('button', { name: '조건 맞아요, 기본으로 보기' }).click();
     await expect.poll(() => confirmBody).toEqual({ confirmed: true });
     await page.unroute('**/api/recommendations/p1/feedback');
     // 직접 확인한 공고는 상세 창도 목록 줄처럼 기본으로 보이고, 본 이유는 서버 판정 그대로 둔다.
-    await page.route('**/api/recommendations', route => route.fulfill({ json: { items: [{ ...item, confirmed: true }, excluded], lastJob: null } }));
     await card.getByRole('button', { name: '닫기' }).click();
     await row('가상 프론트엔드').click();
     await expect(card.getByText('기본', { exact: true })).toBeVisible();
