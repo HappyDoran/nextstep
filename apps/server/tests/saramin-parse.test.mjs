@@ -50,3 +50,16 @@ test('사람인 검색은 정규직만 고르면 고용 형태 조건을 넣는�
   assert.equal(u.searchParams.get('job_type'), '1');
   assert.equal(new URL(saraminSearchUrl('UI/UX 디자이너', base)).searchParams.get('job_type'), null);
 });
+
+test('사람인 공고 페이지의 기업정보 칸에서 기업형태·사원수를 읽는다', () => {
+  const info = `<div class="jv_cont jv_company"><dl>
+      <dt>기업형태</dt>
+      <dd title="중소기업, 스타트업, 주식회사">중소기업, 스타트업, 주식회사</dd></dl>
+    <dl><dt>
+        사원수<sup>*</sup></dt>
+      <dd title="1,062 명 (2025년 기준)">
+        1,062 명 <span> (2025년 기준)</span></dd></dl></div>`;
+  const p = parsePosting('11', page() + info);
+  assert.equal(p.companyType, '중소기업, 스타트업, 주식회사');
+  assert.equal(p.employeeCount, 1062);
+});

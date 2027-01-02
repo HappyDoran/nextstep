@@ -36,6 +36,12 @@ export function parseCareers(raw: string): Career[] {
   return careers;
 }
 
+export function companyInfo(html: string) {
+  const dd = (label: string) => { const m = html.match(new RegExp(`<dt>\\s*${label}[\\s\\S]{0,40}?</dt>\\s*<dd[^>]*>([\\s\\S]*?)</dd>`)); return m ? text(m[1]!) : ''; };
+  const count = dd('사원수').match(/^([\d,]+)\s*명/)?.[1];
+  return { companyType: dd('기업형태').slice(0, 100) || null, employeeCount: count ? Number(count.replace(/,/g, '')) || null : null };
+}
+
 export function parsePosting(id: string, html: string): SaraminPosting | { code: 'parse_failed' } {
   const title = html.match(/class="tit_job">([\s\S]*?)<\/h1>/)?.[1];
   // 회사 링크의 속성 순서가 공고마다 다르다(2026-11-27 'class="company" title=...' 형식으로 해석 실패 2건).
@@ -54,8 +60,8 @@ export function parsePosting(id: string, html: string): SaraminPosting | { code:
     location: text(area).replace(/^\(\d+\)\s*/, '').replace(/지도보기/, '').split(/\s+/).slice(0, 2).join(' ') || null,
     remote: null,
     careers: parseCareers(facts['경력'] ?? ''),
-    // 사람인 상세는 기업 유형·규모를 공고에 명시하지 않아 미확인(null)으로 둔다.
-    companyType: null, employeeCount: null,
+    // 공고 페이지 기업정보 칸: '기업형태 중소기업, 스타트업, 주식회사', '사원수 62 명 (2025년 기준)'(2027-01-02 확인). 없으면 미확인.
+    ...companyInfo(html),
     // 홈페이지 지원은 사람인 추적 경유 링크라 외부 URL로 쓰지 않고 공고 URL로 이동한다.
     externalApplyUrl: null,
   };
