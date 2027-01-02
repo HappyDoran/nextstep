@@ -52,14 +52,29 @@ test('이력서 등록·버전 되돌리기·실패 시 유지·프로필 저장
     await page.getByRole('checkbox', { name: '앱 개발' }).check();
     // 포커스가 가면 서류에서 찾은 값을 제안하고, 누르면 채운다(이미 적은 기술은 다시 제안하지 않음).
     const appRow = page.locator('div').filter({ has: page.getByRole('checkbox', { name: '앱 개발' }) }).last();
+    // 직무 이름에 공백이 있어도('앱 개발') 안내가 입력칸 설명으로 읽힌다. 키보드로 채우면 포커스가 입력칸으로 돌아온다.
     await appRow.getByRole('spinbutton').focus();
-    await appRow.getByRole('button', { name: '서류 기준 1.5년 채우기' }).click();
+    await expect(appRow.getByRole('spinbutton')).toHaveAccessibleDescription(/서류 기준 1.5년/);
+    await page.keyboard.press('Tab');
+    await expect(appRow.getByRole('button', { name: '서류 기준 1.5년 채우기' })).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(appRow.getByRole('spinbutton')).toHaveValue('1.5');
+    await expect(appRow.getByRole('spinbutton')).toBeFocused();
     const skills = page.getByLabel('업무·도구·기술 (쉼표로 구분)');
     await skills.fill('React');
-    await expect(page.getByRole('button', { name: '+ React' })).toHaveCount(0);
-    await page.getByRole('button', { name: '+ Swift' }).click();
+    await expect(page.getByRole('button', { name: 'React 더하기' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Swift 더하기' }).click();
     await expect(skills).toHaveValue('React, Swift');
+    // 키보드만으로 연달아 고른다: 누른 칩이 빠져도 포커스가 입력칸으로 돌아와 상자가 닫히지 않는다.
+    await skills.fill('');
+    await expect(page.getByRole('group', { name: '서류에서 찾은 기술' })).toBeVisible();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(skills).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(skills).toHaveValue('React, Swift');
+    await expect(skills).toBeFocused();
     await page.unroute('**/api/profile/hints');
     // 선호: 연봉 하한·관심 회사·선호 회사 유형도 함께 저장된다.
     await page.getByLabel(/희망 연봉 하한/).fill('4500');
