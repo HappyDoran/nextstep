@@ -99,7 +99,7 @@ test('추천 목록 표시·관심 없음·지원 현황 저장과 작업 실패
     }
     // 판정 결과 화면은 응답을 모의로 바꿔 표시 규칙만 확인한다(실제 수집·AI 검증 아님).
     const item = { requiredYears: 3, jobFamilies: ['프론트엔드'], firstSeenAt: new Date().toISOString(), boost: 2, applied: { status: '불합격', updatedAt: '2026-11-20T00:00:00.000Z' }, postingId: 'p1', source: 'wanted', linkOnly: true, url: 'https://www.wanted.co.kr/wd/1', externalApplyUrl: null, title: '가상 프론트엔드', company: '가상회사', deadline: null, alwaysHire: false, postingStatus: '미확인', companyType: null, employeeCount: null, checkedAt: '2026-11-07T00:00:00.000Z', classification: '미확인', met: ['React 실무 3년'], unmet: [], unknown: ['기업 유형·규모 미기재'], reason: '필수 기술 일부 확인 불가', hidden: false, evaluatedAt: '2026-11-07T00:00:00.000Z' };
-    const excluded = { ...item, requiredYears: 0, jobFamilies: ['백엔드'], firstSeenAt: null, boost: 0, applied: null, postingId: 'p2', source: 'jobkorea', linkOnly: false, url: 'https://www.jobkorea.co.kr/Recruit/GI_Read/2', title: '가상 백엔드', company: '다른회사', classification: '제외', unmet: ['공고 직무가 희망 직무와 다름'], reason: '공고 직무가 희망 직무와 다름' };
+    const excluded = { ...item, requiredYears: 0, jobFamilies: ['백엔드'], firstSeenAt: null, boost: 0, applied: null, postingId: 'p2', source: 'jobkorea', linkOnly: false, url: 'https://www.jobkorea.co.kr/Recruit/GI_Read/2', title: '가상 백엔드', company: '다른회사', employeeCount: 120, classification: '제외', unmet: ['공고 직무가 희망 직무와 다름'], reason: '공고 직무가 희망 직무와 다름' };
     await page.route('**/api/recommendations', route => route.fulfill({ json: { items: [item, excluded], lastJob: null } }));
     let feedbackBody: unknown;
     await page.route('**/api/recommendations/p2/feedback', route => { feedbackBody = route.request().postDataJSON(); return route.fulfill({ json: { feedback: null, restored: true, hidden: false } }); });
@@ -155,6 +155,8 @@ test('추천 목록 표시·관심 없음·지원 현황 저장과 작업 실패
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([/오늘 새로/, /처음 본 날 모름/]);
     await page.getByLabel('정렬').selectOption('내 선호순');
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([/선호에 맞음/, /선호 근거 없음/]);
+    await page.getByLabel('정렬').selectOption('기업 규모순');
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([/50~299명/, /직원 수 미확인/]);
     // 같은 회사에 지원한 적이 있으면 줄에 가장 최근 지원 상태를 보인다.
     await expect(row('가상 프론트엔드')).toContainText('지원 이력 불합격(11/20)');
     await expect(row('가상 백엔드')).not.toContainText('지원 이력');

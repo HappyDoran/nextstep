@@ -56,7 +56,7 @@ function laneOf(i: Recommendation, now: number) {
 }
 const DUE_LANES = ['7일 안에 마감', '2주 안에 마감', '그 이후', '상시 채용', '마감 미확인', '마감 지남'];
 // 정렬마다 묶음을 나눈다: 마감(남은 날)·분류·요구 연차(공고 요구 경력 하한, 내 경력과 차이)·직무(공고 직무 첫째)·새 공고(처음 본 때)·선호(서버 boost). 보는 방식만 바꾸고 판정은 그대로다.
-const SORTS = ['마감순', '분류순', '요구 연차순', '직무순', '새 공고순', '내 선호순'] as const;
+const SORTS = ['마감순', '분류순', '요구 연차순', '직무순', '새 공고순', '내 선호순', '기업 규모순'] as const;
 type Sort = (typeof SORTS)[number];
 type LaneContext = { now: number; have: (i: Recommendation) => number | null };
 const FAMILY_ORDER = jobFamilySchema.options as readonly string[];
@@ -74,6 +74,7 @@ function laneName(sort: Sort, i: Recommendation, { now, have }: LaneContext) {
   }
   if (sort === '직무순') return i.jobFamilies[0] ?? '직무 미확인';
   if (sort === '새 공고순') return NEW_LANES[newRank(i, now)]!;
+  if (sort === '기업 규모순') return SIZE_LANES[sizeRank(i)]!;
   return i.boost > 0 ? '선호에 맞음' : i.boost < 0 ? '선호와 어긋남' : '선호 근거 없음';
 }
 function laneRank(sort: Sort, i: Recommendation, { now }: LaneContext) {
@@ -82,9 +83,13 @@ function laneRank(sort: Sort, i: Recommendation, { now }: LaneContext) {
   if (sort === '요구 연차순') return i.requiredYears ?? UNKNOWN_RANK;
   if (sort === '직무순') { const f = i.jobFamilies[0]; return f === undefined ? UNKNOWN_RANK : FAMILY_ORDER.includes(f) ? FAMILY_ORDER.indexOf(f) : FAMILY_ORDER.length; }
   if (sort === '새 공고순') return newRank(i, now);
+  if (sort === '기업 규모순') return sizeRank(i);
   return i.boost > 0 ? 0 : i.boost === 0 ? 1 : 2;
 }
 const NEW_LANES = ['오늘 새로', '이번 주', '그 이전', '처음 본 날 모름'];
+// 직원 수 구간(작은 회사부터). 직원 수가 없으면 미확인(기업 유형 이름만으로 인원을 정하지 않는다).
+const SIZE_LANES = ['50명 미만', '50~299명', '300~999명', '1,000명 이상', '직원 수 미확인'];
+const sizeRank = (i: Recommendation) => (i.employeeCount === null ? 4 : i.employeeCount < 50 ? 0 : i.employeeCount < 300 ? 1 : i.employeeCount < 1000 ? 2 : 3);
 function newRank(i: Recommendation, now: number) {
   if (!i.firstSeenAt) return 3;
   const age = now - Date.parse(i.firstSeenAt);
