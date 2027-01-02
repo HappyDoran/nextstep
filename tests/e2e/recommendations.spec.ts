@@ -110,7 +110,9 @@ test('추천 목록 표시·관심 없음·지원 현황 저장과 작업 실패
     const card = page.getByRole('dialog');
     await expect(card).toContainText('마감 미확인');
     await expect(card).toContainText('기업 유형·규모 미확인');
-    await expect(card).toContainText('원티드 · 링크 판정');
+    await expect(card).toContainText('채용 절차 미확인');
+    // 지원 이력은 회사 단위 사실이라 목록 줄처럼 회사 이름 바로 뒤에 둔다.
+    await expect(card).toContainText('가상회사 · 지원 이력 불합격(11/20) · 원티드 · 링크 판정');
     await expect(card.getByRole('link', { name: /지원 페이지 열기/ })).toHaveAttribute('href', 'https://www.wanted.co.kr/wd/1');
     // 별로예요는 이유를 고르게 하고, 고른 이유를 함께 보낸다(판정 정확도 측정용).
     let downBody: unknown;
@@ -125,6 +127,16 @@ test('추천 목록 표시·관심 없음·지원 현황 저장과 작업 실패
     await card.getByRole('button', { name: '조건 맞아요, 기본으로 보기' }).click();
     await expect.poll(() => confirmBody).toEqual({ confirmed: true });
     await page.unroute('**/api/recommendations/p1/feedback');
+    // 직접 확인한 공고는 상세 창도 목록 줄처럼 기본으로 보이고, 본 이유는 서버 판정 그대로 둔다.
+    await page.route('**/api/recommendations', route => route.fulfill({ json: { items: [{ ...item, confirmed: true }, excluded], lastJob: null } }));
+    await card.getByRole('button', { name: '닫기' }).click();
+    await row('가상 프론트엔드').click();
+    await expect(card.getByText('기본', { exact: true })).toBeVisible();
+    await expect(card.getByText('직접 확인', { exact: true })).toBeVisible();
+    await expect(card).toContainText('미확인으로 본 이유');
+    await expect(card.getByRole('button', { name: '확인 취소' })).not.toHaveAttribute('aria-pressed');
+    await page.unroute('**/api/recommendations');
+    await page.route('**/api/recommendations', route => route.fulfill({ json: { items: [item, excluded], lastJob: null } }));
     await card.getByRole('button', { name: '지원 현황에 저장' }).click();
     await expect(card.getByRole('button', { name: '지원 현황에 저장됨' })).toBeVisible();
     await card.getByRole('button', { name: '닫기' }).click();

@@ -276,9 +276,9 @@ function Detail({ item, me, listKey, onClose }: { item: Recommendation; me: Me; 
     {values.length ? <ul className="grid gap-1.5 text-body-sm">{values.map(v => <li key={v} className="flex gap-2.5"><span aria-hidden="true" className={`w-4 shrink-0 text-center font-extrabold ${tone}`}>{mark}</span>{v}</li>)}</ul> : <p className="text-body-sm text-muted-foreground">없음</p>}
   </section>;
   const error = hide.error ?? track.error ?? feedback.error ?? close.error;
-  return <Sheet open onClose={onClose} classification={item.classification} title={item.title}
-    eyebrow={<div className="flex flex-wrap gap-1.5"><Tag classification={item.classification} />{item.signals.map(sig => <Tag key={sig}>{sig}</Tag>)}{item.restored && <Tag>직접 복구</Tag>}{shownClass(item) !== item.classification && <Tag>직접 확인</Tag>}{item.feedback === 'up' && <Tag>좋아요</Tag>}{item.applied && <Tag>{appliedText(item)}</Tag>}</div>}
-    meta={`${item.company} · ${SOURCE_NAMES[item.source]}${item.linkOnly ? ' · 링크 판정' : ''}`}
+  return <Sheet open onClose={onClose} classification={shownClass(item)} title={item.title}
+    eyebrow={<div className="flex flex-wrap gap-1.5"><Tag classification={shownClass(item)} />{item.signals.map(sig => <Tag key={sig}>{sig}</Tag>)}{item.restored && <Tag>직접 복구</Tag>}{shownClass(item) !== item.classification && <Tag>직접 확인</Tag>}{item.feedback === 'up' && <Tag>좋아요</Tag>}</div>}
+    meta={`${item.company}${item.applied ? ` · ${appliedText(item)}` : ''} · ${SOURCE_NAMES[item.source]}${item.linkOnly ? ' · 링크 판정' : ''}`}
     footer={<>
       <Button variant="quiet" disabled={hide.isPending || feedback.isPending} onClick={() => item.feedback === 'down' ? feedback.mutate({ feedback: null }) : hide.mutate(!item.hidden)}>{item.hidden ? '숨김 해제' : '관심 없음'}</Button>
       <Button variant="quiet" disabled={close.isPending} onClick={() => close.mutate(!item.closedAt)}>{item.closedAt ? '마감 표시 취소' : '마감됐어요'}</Button>
@@ -290,8 +290,8 @@ function Detail({ item, me, listKey, onClose }: { item: Recommendation; me: Me; 
     </>}>
     <dl className="grid grid-cols-2 overflow-hidden rounded-surface border border-border text-body-sm md:grid-cols-4">
       {[['마감', deadline], ['모집 상태', item.postingStatus], ['기업 규모', size], ['마지막 확인', when(item.checkedAt)]].map(([k, v]) => <div key={k} className="border-border px-4 py-3 [&:not(:first-child)]:border-l"><dt className="text-caption text-muted-foreground">{k}</dt><dd className="mt-0.5 font-bold">{v}</dd></div>)}
+      <div className="col-span-full border-t border-border px-4 py-3"><dt className="text-caption text-muted-foreground">채용 절차</dt><dd className="mt-0.5 font-bold">{item.process ? item.process.join(' → ') : '채용 절차 미확인'}</dd></div>
     </dl>
-    <div className="rounded-surface border border-border px-4 py-3 text-body-sm"><p className="text-caption text-muted-foreground">채용 절차</p><p className="mt-0.5 font-bold">{item.process ? item.process.join(' → ') : '공고에 적힌 절차를 찾지 못했어요'}</p></div>
     <div className={`rounded-surface px-4 py-3.5 ${reasonTone}`}><p className="text-caption font-bold">{item.classification}으로 본 이유</p><p className="text-body-sm font-semibold text-foreground">{item.reason}</p></div>
     {section('맞는 점', '✓', 'text-class-basic', item.met)}
     {section('불충족', '✕', 'text-class-exclude', item.unmet)}
@@ -299,11 +299,11 @@ function Detail({ item, me, listKey, onClose }: { item: Recommendation; me: Me; 
     {/* 미확인 직접 풀기: 원문에서 조건을 보고 맞으면 기본으로 본다. 안 맞으면 별로예요·관심 없음을 쓴다. */}
     {item.classification === '미확인' && <div className="flex flex-wrap items-center gap-2 text-body-sm text-muted-foreground">
       {item.confirmed ? '원문에서 조건을 확인해 기본으로 보고 있어요.' : '원문에서 위 조건을 확인했나요?'}
-      <Button size="sm" variant="secondary" aria-pressed={item.confirmed} disabled={feedback.isPending} onClick={() => feedback.mutate({ confirmed: !item.confirmed })}>{item.confirmed ? '확인 취소' : '조건 맞아요, 기본으로 보기'}</Button>
+      <Button size="sm" variant="secondary" disabled={feedback.isPending} onClick={() => feedback.mutate({ confirmed: !item.confirmed })}>{item.confirmed ? '확인 취소' : '조건 맞아요, 기본으로 보기'}</Button>
     </div>}
     <div className="flex flex-wrap items-center gap-2 text-body-sm text-muted-foreground">
       이 판정이 맞나요?
-      <Button size="sm" variant="secondary" aria-pressed={item.feedback === 'up'} disabled={feedback.isPending} onClick={() => feedback.mutate({ feedback: item.feedback === 'up' ? null : 'up' })}>{item.feedback === 'up' ? '좋아요 취소' : '좋아요'}</Button>
+      <Button size="sm" variant="secondary" disabled={feedback.isPending} onClick={() => feedback.mutate({ feedback: item.feedback === 'up' ? null : 'up' })}>{item.feedback === 'up' ? '좋아요 취소' : '좋아요'}</Button>
       {item.feedback !== 'down' && !askReason && <Button size="sm" variant="secondary" disabled={feedback.isPending} onClick={() => setAskReason(true)}>별로예요</Button>}
       {(item.classification === '제외' || item.restored) && <Button size="sm" variant="secondary" disabled={feedback.isPending} onClick={() => feedback.mutate({ restored: !item.restored })}>{item.restored ? '복구 취소' : '제외 복구'}</Button>}
     </div>
