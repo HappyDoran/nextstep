@@ -54,6 +54,12 @@
       "tags": ["제목 없음"],
       "mail": { "subject": "[머버서컴퍼니] 지원해 주셔서 감사합니다", "senderDomain": "greetinghr.com", "ruleStatus": "지원 완료", "body": "머버서컴퍼니에 관심을 가지고 지원해 주셔서 감사합니다. 지원서가 접수되었으며 검토 후 연락드리겠습니다." },
       "expected": { "company": "머버서컴퍼니", "roleTitle": null }
+    },
+    {
+      "id": "notice-subject",
+      "tags": ["제목 없음"],
+      "mail": { "subject": "[버서어랩스] 서류 전형 결과 안내", "senderDomain": "greetinghr.com", "ruleStatus": "전형 진행중", "body": "버서어랩스 채용에 지원해 주셔서 감사합니다. 서류 전형에 합격하셨으며 면접 일정은 별도로 안내드리겠습니다." },
+      "expected": { "company": "버서어랩스", "roleTitle": null }
     }
   ]
 }
