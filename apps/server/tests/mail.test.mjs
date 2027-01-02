@@ -685,3 +685,36 @@ test('과거 범위 조회가 실패해도 새 메일 해석·연결 상태 갱�
     assert.equal(c.backfillSince, before.backfillSince);
   } finally { await s.done(); }
 });
+
+test('링크 없는 메일: 메일이 온 플랫폼의 같은 회사·같은 제목 공고에 붙이고, 다른 플랫폼 지원 건에는 붙이거나 제안하지 않는다', async () => {
+  const { applyInterpretation } = await import('../dist/mail/apply.js');
+  const s = await setup();
+  try {
+    const a = await s.signup('a@example.com');
+    const db = openDatabase(s.path);
+    try {
+      const userId = db.prepare('SELECT id FROM users').get().id;
+      const post = db.prepare("INSERT INTO postings (id, source, source_id, owner_user_id, url, title, company, always_hire, careers, acquired_by, checked_at) VALUES (?, ?, ?, ?, ?, ?, '(주)가상', 0, '[]', 'personal', '2027-01-01')");
+      post.run('p1', 'saramin', '1', userId, 'https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=1', '[가상] 프론트엔드 엔지니어 신입/경력 채용');
+      post.run('p2', 'wanted', '2', userId, 'https://www.wanted.co.kr/wd/2', '프론트엔드 엔지니어(신입~5년 이하)');
+      // 같은 공고의 사람인 건을 추천에서 저장만 해 둔 상태(실제 2027-01-02).
+      db.prepare("INSERT INTO applications (id, user_id, company, role_title, posting_url, status, created_at, updated_at) VALUES ('s', ?, '(주)가상', '[가상] 프론트엔드 엔지니어 신입/경력 채용', 'https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=1', '미지원', '2027-01-01', '2027-01-01')").run(userId);
+      const mail = (i, platform, roleTitle) => {
+        db.prepare("INSERT INTO mail_messages (id, user_id, provider, message_key, received_at, subject, platform, classification, outcome, processed_at) VALUES (?, ?, 'naver', ?, NULL, '지원 완료', ?, '지원 완료', 'unlinked', '2027-01-02')").run(`m${i}`, userId, `<k${i}>`, platform);
+        return applyInterpretation(db, { id: `m${i}`, userId, messageKey: `<k${i}>`, subject: '지원 완료', receivedAt: null, verdict: { status: '지원 완료', evidence: null, platform, postingKeys: [] } }, { isRecruiting: true, company: '가상', roleTitle, status: '지원 완료', confidence: 'high' });
+      };
+      assert.equal(mail(1, '원티드', '프론트엔드 엔지니어(신입~5년 이하)'), 'created');
+      const rows = db.prepare('SELECT id, posting_url, status FROM applications ORDER BY created_at').all().map(r => [r.posting_url, r.status]);
+      assert.deepEqual(rows, [['https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=1', '미지원'], ['https://www.wanted.co.kr/wd/2', '지원 완료']]);
+      // 같은 메일이 또 와도 그 원티드 건에 붙는다.
+      assert.equal(mail(2, '원티드', '프론트엔드 엔지니어(신입~5년 이하)'), 'no_change');
+      assert.equal(db.prepare("SELECT application_id FROM mail_messages WHERE id = 'm2'").get().application_id, db.prepare("SELECT id FROM applications WHERE posting_url LIKE '%wanted%'").get().id);
+      // 수집 공고와 제목이 달라 못 찾으면, 다른 플랫폼 지원 건만 있을 때 새로 만들지 않고 확인받고 그 건을 제안하지도 않는다.
+      db.prepare("DELETE FROM applications WHERE posting_url LIKE '%wanted%'").run();
+      assert.equal(mail(3, '원티드', '웹 프론트엔드'), 'review');
+      const reviews = (await s.app.inject({ url: '/reviews', headers: { cookie: a } })).json();
+      assert.equal(reviews.find(r => r.platform === '원티드').suggestedApplicationId, null);
+      assert.equal(db.prepare("SELECT status FROM applications WHERE id = 's'").get().status, '미지원');
+    } finally { db.close(); }
+  } finally { await s.done(); }
+});

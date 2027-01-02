@@ -9,6 +9,9 @@ import { Account } from '../account';
 import { Frame, SignedIn } from '../frame';
 
 const STATUSES = mailStatusSchema.exclude(['모호']).options;
+// 메일 플랫폼과 지원 건 공고 주소의 사이트가 다르면 알린다(같은 공고가 여러 플랫폼에 있어도 지원한 플랫폼 건에 붙인다).
+const HOSTS: Record<string, RegExp> = { 원티드: /wanted\.co\.kr/, 잡코리아: /jobkorea\.co\.kr/, 사람인: /(^|\/\/)(www\.)?saramin\.co\.kr/, 점핏: /jumpit\.saramin\.co\.kr/, 자소설닷컴: /jasoseol\.com/ };
+const otherSite = (platform: string | null, url: string | null | undefined) => !!platform && !!url && !!HOSTS[platform] && !HOSTS[platform].test(url);
 const NO_COMPANY = '회사 미확인';
 
 export function Reviews() {
@@ -134,6 +137,7 @@ function ReviewDetail({ review, apps, onDone }: { review: Review; apps: Applicat
           : <><Field label="회사"><Input value={company} onChange={e => setCompany(e.target.value)} /></Field><Field label="직무"><Input value={role} onChange={e => setRole(e.target.value)} /></Field></>}
         <Field label="반영할 상태"><Select value={status} onChange={e => setStatus(e.target.value)}><option value="">선택</option>{STATUSES.map(s => <option key={s}>{s}</option>)}</Select></Field>
       </div>
+      {mode === 'link' && otherSite(review.platform, apps.find(a => a.id === target)?.postingUrl) && <p role="status" className="text-body-sm text-warning">{review.platform} 메일인데 이 지원 건은 다른 사이트 공고예요. 지원한 사이트의 지원 건인지 확인해 주세요.</p>}
       {act.isError && <p role="alert" className="text-body-sm text-destructive">{act.error.message}</p>}
     </div>
     <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border px-8 py-4">

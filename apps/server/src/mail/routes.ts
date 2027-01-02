@@ -6,7 +6,7 @@ import { requireUser } from '../auth.js';
 import { tx } from '../database.js';
 import { decrypt, encrypt } from '../secrets.js';
 import { enqueue, latestJob } from '../recommend/jobs.js';
-import { applyToApplication, sameCompany, type StoredMessage } from './apply.js';
+import { applyToApplication, sameCompany, samePlatform, type StoredMessage } from './apply.js';
 import { bodyKey, MailSourceError, type MailBodySource, type MailSource } from './naver.js';
 
 type ConnRow = { account: string; status: string; consent_at: string; last_success_at: string | null; last_error: string | null; range_incomplete: number; covered_since: string | null; backfill_since: string | null };
@@ -104,10 +104,11 @@ export function registerMail(app: FastifyInstance, db: DatabaseSync, secretKey: 
     const rows = db.prepare(`SELECT r.id, r.reason, r.status, r.held, r.created_at, r.company, r.role_title, m.id AS message_id, m.message_key, m.subject, m.received_at, m.platform, m.classification, m.evidence
       FROM review_requests r JOIN mail_messages m ON m.id = r.message_id WHERE r.user_id = ? AND r.status = '대기' ORDER BY r.held, m.received_at DESC`).all(user.id) as (ReviewRow & { company: string | null; role_title: string | null })[];
     // 같은 회사 지원 건이 하나뿐이면 연결 대상으로 제안만 한다(자동 확정하지 않음).
-    const apps = db.prepare('SELECT id, company FROM applications WHERE user_id = ?').all(user.id) as { id: string; company: string }[];
-    const suggest = (company: string | null) => { const ids = company ? apps.filter(a => sameCompany(a.company, company)) : []; return ids.length === 1 ? ids[0]!.id : null; };
+    // 다른 플랫폼 공고의 지원 건은 제안하지 않는다.
+    const apps = db.prepare('SELECT id, company, posting_url FROM applications WHERE user_id = ?').all(user.id) as { id: string; company: string; posting_url: string | null }[];
+    const suggest = (company: string | null, platform: string | null) => { const ids = company ? apps.filter(a => sameCompany(a.company, company) && samePlatform(platform, a.posting_url)) : []; return ids.length === 1 ? ids[0]!.id : null; };
     return rows.map(r => reviewSchema.parse({ id: r.id, reason: r.reason, createdAt: r.created_at, subject: r.subject, receivedAt: r.received_at, platform: r.platform, classification: r.classification, evidence: r.evidence, held: r.held === 1,
-      company: r.company, roleTitle: r.role_title, suggestedApplicationId: suggest(r.company) }));
+      company: r.company, roleTitle: r.role_title, suggestedApplicationId: suggest(r.company, r.platform) }));
   });
 
   // 확인 목록 처리: 연결·새 지원 건으로 확정·무시만 제공한다. 무시한 근거는 다시 요청하지 않는다.

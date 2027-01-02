@@ -58,6 +58,26 @@ export function applyToApplication(db: DatabaseSync, msg: StoredMessage, app: Ap
   return 'applied';
 }
 
+function createFromPosting(db: DatabaseSync, msg: StoredMessage, posting: { url: string; title: string; company: string }): Outcome {
+  const appId = randomUUID();
+  const at = now();
+  db.prepare("INSERT INTO applications (id, user_id, company, role_title, posting_url, status, created_at, updated_at, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'mail')")
+    .run(appId, msg.userId, posting.company.slice(0, 200), posting.title.slice(0, 200), posting.url, msg.verdict.status, at, at);
+  logEvent(db, appId, 'status', '미지원', msg.verdict.status, msg.id);
+  db.prepare('UPDATE mail_messages SET application_id = ? WHERE id = ? AND user_id = ?').run(appId, msg.id, msg.userId);
+  return 'created';
+}
+
+// 메일이 온 채용 플랫폼과 지원 건 공고 주소의 플랫폼. 같은 공고가 여러 플랫폼에 올라와도 지원한 플랫폼의 건에만 붙인다(사용자 결정 2027-01-02).
+const SOURCE: Record<string, string> = { 원티드: 'wanted', 잡코리아: 'jobkorea', 사람인: 'saramin', 점핏: 'jumpit', 자소설닷컴: 'jasoseol' };
+export const sourceOfPlatform = (platform: string | null) => (platform && SOURCE[platform]) || null;
+// 플랫폼을 모르거나 지원 건 주소가 없으면 막지 않는다.
+export function samePlatform(platform: string | null, postingUrl: string | null) {
+  const source = sourceOfPlatform(platform);
+  const other = postingUrl ? postingKey(postingUrl)?.split(':')[0] ?? 'other' : null;
+  return !source || !other || other === source;
+}
+
 export function applyMessage(db: DatabaseSync, msg: StoredMessage): Outcome {
   if (db.prepare('SELECT 1 FROM evidence_suppressions WHERE user_id = ? AND message_key = ?').get(msg.userId, msg.messageKey)) return 'suppressed';
   const keys = new Set(msg.verdict.postingKeys);
@@ -69,15 +89,7 @@ export function applyMessage(db: DatabaseSync, msg: StoredMessage): Outcome {
   if (keys.size === 1 && msg.verdict.status !== '모호' && msg.verdict.status !== '열람') {
     const [source, id] = [...keys][0]!.split(':');
     const posting = db.prepare('SELECT url, title, company FROM postings WHERE source = ? AND source_id = ? AND owner_user_id = ? LIMIT 1').get(source!, id!, msg.userId) as { url: string; title: string; company: string } | undefined;
-    if (posting) {
-      const appId = randomUUID();
-      const at = now();
-      db.prepare("INSERT INTO applications (id, user_id, company, role_title, posting_url, status, created_at, updated_at, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'mail')")
-        .run(appId, msg.userId, posting.company.slice(0, 200), posting.title.slice(0, 200), posting.url, msg.verdict.status, at, at);
-      logEvent(db, appId, 'status', '미지원', msg.verdict.status, msg.id);
-      db.prepare('UPDATE mail_messages SET application_id = ? WHERE id = ? AND user_id = ?').run(appId, msg.id, msg.userId);
-      return 'created';
-    }
+    if (posting) return createFromPosting(db, msg, posting);
   }
   // 대상을 식별할 수 없는 메일은 확인 요청을 바로 만들지 않고 보관한다. 회사·직무 해석(AI) 단계가
   // 지원 건 생성 또는 확인 요청으로 넘긴다. 최초 조회에서 수백 건의 확인 요청이 쌓이는 것을 막는다.
@@ -139,7 +151,17 @@ export function applyInterpretation(db: DatabaseSync, msg: StoredMessage, interp
     return requestReview(db, verdictMsg, status === '모호' ? '모호' : '연결 불명', hint);
   }
   const role = normalizeName(interp.roleTitle);
-  const apps = appsOf(interp.company!);
+  const all = appsOf(interp.company!);
+  const apps = all.filter(a => samePlatform(msg.verdict.platform, a.posting_url));
+  // 메일에 공고 링크가 없어도, 메일이 온 플랫폼의 수집 공고 중 회사·공고 제목이 같은 것이 하나뿐이면 그 공고에 지원한 것이다.
+  const source = sourceOfPlatform(msg.verdict.platform);
+  const posts = source ? (db.prepare('SELECT url, title, company FROM postings WHERE owner_user_id = ? AND source = ?').all(msg.userId, source) as { url: string; title: string; company: string }[])
+    .filter(p => normalizeName(p.title) === role && sameCompany(p.company, interp.company!)) : [];
+  if (posts.length === 1) {
+    const linked = apps.filter(a => a.posting_url === posts[0]!.url);
+    if (linked.length === 1) return applyToApplication(db, verdictMsg, linked[0]!);
+    if (linked.length === 0) return createFromPosting(db, verdictMsg, posts[0]!);
+  }
   const exact = apps.filter(a => normalizeName(a.role_title) === role);
   if (exact.length === 1) return applyToApplication(db, verdictMsg, exact[0]!);
   // 같은 회사 지원 건이 하나뿐이고 직무명이 한쪽에 포함되면(예: '프론트엔드 개발자' ⊂ '프론트엔드 개발자 (React)') 같은 지원으로 본다.
@@ -147,7 +169,8 @@ export function applyInterpretation(db: DatabaseSync, msg: StoredMessage, interp
   const contained = exact.length === 0 && apps.length === 1 && Math.min(role.length, normalizeName(apps[0]!.role_title).length) >= 2
     && (normalizeName(apps[0]!.role_title).includes(role) || role.includes(normalizeName(apps[0]!.role_title)));
   if (contained) return applyToApplication(db, verdictMsg, apps[0]!);
-  if (exact.length > 1 || apps.length > 0) return requestReview(db, verdictMsg, '연결 불명', hint);
+  // 다른 플랫폼 지원 건만 있어도 새로 만들지 않고 확인받는다.
+  if (exact.length > 1 || all.length > 0) return requestReview(db, verdictMsg, '연결 불명', hint);
   // 결과만 있어도 회사·직무·결과가 명확하면 지원 건을 만든다. 실제 지원일은 만들지 않는다.
   const appId = randomUUID();
   const at = now();
