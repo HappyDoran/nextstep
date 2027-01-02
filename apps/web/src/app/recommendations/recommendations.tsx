@@ -13,7 +13,9 @@ const CLASSES = recommendationClassSchema.options;
 // 사용자가 제외에서 되살린 공고는 '복구' 묶음으로 따로 본다.
 const GROUPS = [...CLASSES, '복구'] as const;
 type Group = (typeof GROUPS)[number];
-const groupOf = (i: Recommendation): Group => (i.restored ? '복구' : i.classification);
+// 판정이 미확인인 동안 사용자가 원문에서 조건을 확인했으면 기본으로 본다(다시 판정해 도전·제외가 되면 그 판정을 따름).
+const shownClass = (i: Recommendation) => (i.confirmed && i.classification === '미확인' ? '기본' : i.classification);
+const groupOf = (i: Recommendation): Group => (i.restored ? '복구' : shownClass(i));
 const DAY = 86_400_000;
 const PAGE = 30;
 const ERRORS: Record<string, string> = {
@@ -203,11 +205,11 @@ function RecommendationList({ me }: { me: Me }) {
           : items.length === 0 ? <StatePanel title="조건에 맞는 추천이 없어요" description="분류·검색·출처·마감 조건을 바꾸거나 관심 없음만 보기를 꺼 보세요." />
             : <>
               {lanes.map(l => <Lane key={l.name} title={l.name} count={`${l.total}건`}>
-                <RowList>{l.rows.map(item => <Row key={item.postingId} classification={item.classification} className="grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,14rem)_5rem_auto]">
-                  <ClassLabel classification={item.classification} />
+                <RowList>{l.rows.map(item => <Row key={item.postingId} classification={shownClass(item)} className="grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,14rem)_5rem_auto]">
+                  <ClassLabel classification={shownClass(item)} />
                   <RowTrigger onClick={() => setOpenId(item.postingId)}>
                     <span className="block truncate text-body font-bold">{item.title}</span>
-                    <span className="block truncate text-caption text-muted-foreground">{isNew(item, now) && <b className="mr-1 font-bold text-primary">새 공고</b>}{item.company}{item.applied && <b className="font-semibold text-foreground"> · {appliedText(item)}</b>} · {SOURCE_NAMES[item.source]}{item.linkOnly ? ' · 링크 판정' : ''}{item.restored ? ' · 직접 복구' : ''}{item.feedback === 'up' ? ' · 좋아요' : ''}{item.signals.map(sig => ` · ${sig}`).join('')}</span>
+                    <span className="block truncate text-caption text-muted-foreground">{isNew(item, now) && <b className="mr-1 font-bold text-primary">새 공고</b>}{item.company}{item.applied && <b className="font-semibold text-foreground"> · {appliedText(item)}</b>} · {SOURCE_NAMES[item.source]}{item.linkOnly ? ' · 링크 판정' : ''}{item.restored ? ' · 직접 복구' : ''}{shownClass(item) !== item.classification ? ' · 직접 확인' : ''}{item.feedback === 'up' ? ' · 좋아요' : ''}{item.signals.map(sig => ` · ${sig}`).join('')}</span>
                   </RowTrigger>
                   <span className="line-clamp-2 text-caption text-muted-foreground">{item.reason}</span>
                   <DueDate days={item.closedAt ? -1 : item.alwaysHire || !item.deadline ? null : Math.floor((Date.parse(item.deadline) - now) / DAY)} {...(item.deadline && !item.alwaysHire ? { date: monthDay(item.deadline) } : {})} />
@@ -252,7 +254,7 @@ function Detail({ item, me, listKey, onClose }: { item: Recommendation; me: Me; 
   // 원문에서 마감을 확인하면 표시한다(다음 갱신 판정에서 마감으로 제외). 잘못 눌렀으면 취소한다.
   const close = useMutation({ mutationFn: (closed: boolean) => call(`recommendations/${item.postingId}/closed`, { method: 'PUT', body: JSON.stringify({ closed }) }), onSuccess: () => client.invalidateQueries({ queryKey: listKey }) });
   const [askReason, setAskReason] = useState(false);
-  const feedback = useMutation({ mutationFn: (body: { feedback?: 'up' | 'down' | null; reason?: FeedbackReason; restored?: boolean }) => call(`recommendations/${item.postingId}/feedback`, { method: 'PUT', body: JSON.stringify(body) }), onSuccess: () => client.invalidateQueries({ queryKey: listKey }) });
+  const feedback = useMutation({ mutationFn: (body: { feedback?: 'up' | 'down' | null; reason?: FeedbackReason; restored?: boolean; confirmed?: boolean }) => call(`recommendations/${item.postingId}/feedback`, { method: 'PUT', body: JSON.stringify(body) }), onSuccess: () => client.invalidateQueries({ queryKey: listKey }) });
   // 지원 현황에 미지원으로 저장만 한다. 지원 완료는 사용자가 직접 바꾼다.
   const track = useMutation({
     mutationFn: () => call('applications', { method: 'POST', body: JSON.stringify({ company: item.company.slice(0, 200), roleTitle: item.title.slice(0, 200), postingUrl: item.url }) }),
@@ -270,7 +272,7 @@ function Detail({ item, me, listKey, onClose }: { item: Recommendation; me: Me; 
   </section>;
   const error = hide.error ?? track.error ?? feedback.error ?? close.error;
   return <Sheet open onClose={onClose} classification={item.classification} title={item.title}
-    eyebrow={<div className="flex flex-wrap gap-1.5"><Tag classification={item.classification} />{item.signals.map(sig => <Tag key={sig}>{sig}</Tag>)}{item.restored && <Tag>직접 복구</Tag>}{item.feedback === 'up' && <Tag>좋아요</Tag>}{item.applied && <Tag>{appliedText(item)}</Tag>}</div>}
+    eyebrow={<div className="flex flex-wrap gap-1.5"><Tag classification={item.classification} />{item.signals.map(sig => <Tag key={sig}>{sig}</Tag>)}{item.restored && <Tag>직접 복구</Tag>}{shownClass(item) !== item.classification && <Tag>직접 확인</Tag>}{item.feedback === 'up' && <Tag>좋아요</Tag>}{item.applied && <Tag>{appliedText(item)}</Tag>}</div>}
     meta={`${item.company} · ${SOURCE_NAMES[item.source]}${item.linkOnly ? ' · 링크 판정' : ''}`}
     footer={<>
       <Button variant="quiet" disabled={hide.isPending || feedback.isPending} onClick={() => item.feedback === 'down' ? feedback.mutate({ feedback: null }) : hide.mutate(!item.hidden)}>{item.hidden ? '숨김 해제' : '관심 없음'}</Button>
@@ -288,6 +290,11 @@ function Detail({ item, me, listKey, onClose }: { item: Recommendation; me: Me; 
     {section('맞는 점', '✓', 'text-class-basic', item.met)}
     {section('불충족', '✕', 'text-class-exclude', item.unmet)}
     {section('확인 못 한 조건', '?', 'text-muted-foreground', item.unknown)}
+    {/* 미확인 직접 풀기: 원문에서 조건을 보고 맞으면 기본으로 본다. 안 맞으면 별로예요·관심 없음을 쓴다. */}
+    {item.classification === '미확인' && <div className="flex flex-wrap items-center gap-2 text-body-sm text-muted-foreground">
+      {item.confirmed ? '원문에서 조건을 확인해 기본으로 보고 있어요.' : '원문에서 위 조건을 확인했나요?'}
+      <Button size="sm" variant="secondary" aria-pressed={item.confirmed} disabled={feedback.isPending} onClick={() => feedback.mutate({ confirmed: !item.confirmed })}>{item.confirmed ? '확인 취소' : '조건 맞아요, 기본으로 보기'}</Button>
+    </div>}
     <div className="flex flex-wrap items-center gap-2 text-body-sm text-muted-foreground">
       이 판정이 맞나요?
       <Button size="sm" variant="secondary" aria-pressed={item.feedback === 'up'} disabled={feedback.isPending} onClick={() => feedback.mutate({ feedback: item.feedback === 'up' ? null : 'up' })}>{item.feedback === 'up' ? '좋아요 취소' : '좋아요'}</Button>

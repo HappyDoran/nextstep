@@ -119,6 +119,12 @@ test('추천 목록 표시·관심 없음·지원 현황 저장과 작업 실패
     await card.getByRole('group', { name: '별로인 이유' }).getByRole('button', { name: '직무가 달라요' }).click();
     await expect.poll(() => downBody).toEqual({ feedback: 'down', reason: '직무가 달라요' });
     await page.unroute('**/api/recommendations/p1/feedback');
+    // 미확인 직접 풀기: 원문에서 조건을 확인했으면 기본으로 보게 표시한다.
+    let confirmBody: unknown;
+    await page.route('**/api/recommendations/p1/feedback', route => { confirmBody = route.request().postDataJSON(); return route.fulfill({ json: { feedback: null, reason: null, restored: false, confirmed: true, hidden: false } }); });
+    await card.getByRole('button', { name: '조건 맞아요, 기본으로 보기' }).click();
+    await expect.poll(() => confirmBody).toEqual({ confirmed: true });
+    await page.unroute('**/api/recommendations/p1/feedback');
     await card.getByRole('button', { name: '지원 현황에 저장' }).click();
     await expect(card.getByRole('button', { name: '지원 현황에 저장됨' })).toBeVisible();
     await card.getByRole('button', { name: '닫기' }).click();

@@ -165,6 +165,8 @@ export const recommendationSchema = z.object({
   // 이 사용자 자료로 처음 들어온 시각(새 공고 표시).
   firstSeenAt: z.string().nullable().default(null),
   restored: z.boolean().default(false),
+  // 미확인 공고를 사용자가 원문에서 확인함: 판정이 미확인인 동안 기본으로 본다.
+  confirmed: z.boolean().default(false),
   // 목록 보기용: 공고 요구 경력 하한(신입·무관 0, 미기재 null)과 공고 직무(추출 결과, 기타 제외).
   // 회사 이름이 같은 내 지원 건의 가장 최근 상태와 그 시각(없으면 null).
   applied: z.object({ status: applicationStatusSchema, updatedAt: z.string() }).nullable().default(null),
@@ -173,7 +175,7 @@ export const recommendationSchema = z.object({
   evaluatedAt: z.string(),
 });
 export type FeedbackReason = z.infer<typeof feedbackReasonSchema>;
-export const recommendationFeedbackSchema = z.object({ feedback: z.enum(['up', 'down']).nullable().optional(), reason: feedbackReasonSchema.nullable().optional(), restored: z.boolean().optional() }).strict().refine(v => Object.keys(v).length > 0);
+export const recommendationFeedbackSchema = z.object({ feedback: z.enum(['up', 'down']).nullable().optional(), reason: feedbackReasonSchema.nullable().optional(), restored: z.boolean().optional(), confirmed: z.boolean().optional() }).strict().refine(v => Object.keys(v).length > 0);
 export type Recommendation = z.infer<typeof recommendationSchema>;
 export const recommendationListSchema = z.object({ items: z.array(recommendationSchema), lastJob: jobSchema.nullable() });
 // 데스크톱 상주 앱 알림용: 마지막 공고 갱신 작업과 그 작업이 판정한 기본·도전 건수(끝나기 전에는 null).

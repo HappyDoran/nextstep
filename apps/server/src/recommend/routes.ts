@@ -13,7 +13,7 @@ import { norm } from './classify.js';
 type Row = {
   posting_id: string; source: string; acquired_by: string; url: string; external_apply_url: string | null; title: string; company: string;
   deadline: string | null; always_hire: number; company_type: string | null; employee_count: number | null; checked_at: string;
-  classification: string; judgement: string; hidden: number; feedback: string | null; feedback_reason: string | null; restored: number; evaluated_at: string;
+  classification: string; judgement: string; hidden: number; feedback: string | null; feedback_reason: string | null; restored: number; confirmed: number; evaluated_at: string;
   location: string | null; remote: number | null; careers: string; requirements: string | null; closed_at: string | null; first_seen_at: string | null;
 };
 
@@ -125,11 +125,11 @@ export function registerRecommendations(app: FastifyInstance, db: DatabaseSync) 
     const window = job?.finishedAt ? db.prepare('SELECT started_at FROM jobs WHERE id = ? AND user_id = ?').get(job.id, user.id) as { started_at: string | null } : undefined;
     const counts = job?.finishedAt && window?.started_at ? db.prepare(`SELECT COALESCE(SUM(classification = '기본'), 0) AS basic, COALESCE(SUM(classification = '도전'), 0) AS challenge
       FROM recommendations WHERE user_id = ? AND evaluated_at BETWEEN ? AND ?`).get(user.id, window.started_at, job.finishedAt) as { basic: number; challenge: number } : null;
-    // 상단 막대: 마지막 갱신으로 새로 들어온 공고 수와, 지금 목록에 보이는 기본 추천 수(숨김·마감·지원한 공고 제외).
+    // 상단 막대: 마지막 갱신으로 새로 들어온 공고 수와, 지금 목록에 보이는 기본 추천 수(직접 확인한 미확인 포함, 숨김·마감·지원한 공고 제외).
     const now = Date.now();
     const applied = appliedPostings(db, user.id);
     const basicNow = new Set((db.prepare(`SELECT p.url, p.company, p.title, p.deadline, p.always_hire FROM recommendations r JOIN postings p ON p.id = r.posting_id
-      WHERE r.user_id = ? AND p.owner_user_id = ? AND r.classification = '기본' AND r.hidden = 0 AND p.closed_at IS NULL`).all(user.id, user.id) as { url: string; company: string; title: string; deadline: string | null; always_hire: number }[])
+      WHERE r.user_id = ? AND p.owner_user_id = ? AND (r.classification = '기본' OR r.classification = '미확인' AND r.confirmed = 1) AND r.hidden = 0 AND p.closed_at IS NULL`).all(user.id, user.id) as { url: string; company: string; title: string; deadline: string | null; always_hire: number }[])
       .filter(p => (p.always_hire === 1 || !p.deadline || !(Date.parse(p.deadline) <= now)) && !applied(p)).map(p => postingKey(p.company, p.title))).size;
     const collected = job?.finishedAt ? Number((job.result as { collected?: number } | null)?.collected ?? 0) : 0;
     return latestRefreshSchema.parse({ job, counts: counts ? { basic: Number(counts.basic), challenge: Number(counts.challenge) } : null, overview: job?.finishedAt ? { newPostings: collected, basicNow } : null });
@@ -146,7 +146,7 @@ export function registerRecommendations(app: FastifyInstance, db: DatabaseSync) 
     if (!user) return reply;
     const now = new Date().toISOString();
     const rows = db.prepare(`SELECT r.posting_id, p.source, p.acquired_by, p.url, p.external_apply_url, p.title, p.company, p.deadline, p.always_hire, p.company_type, p.employee_count, p.checked_at, p.location, p.remote, p.careers, p.requirements, p.closed_at, p.first_seen_at,
-        r.classification, r.judgement, r.hidden, r.feedback, r.feedback_reason, r.restored, r.evaluated_at
+        r.classification, r.judgement, r.hidden, r.feedback, r.feedback_reason, r.restored, r.confirmed, r.evaluated_at
       FROM recommendations r JOIN postings p ON p.id = r.posting_id
       WHERE r.user_id = ? AND p.owner_user_id = ?
       ORDER BY CASE r.classification WHEN '기본' THEN 0 WHEN '도전' THEN 1 WHEN '미확인' THEN 2 ELSE 3 END, r.feedback = 'up' DESC, p.checked_at DESC`).all(user.id, user.id) as Row[];
@@ -157,7 +157,7 @@ export function registerRecommendations(app: FastifyInstance, db: DatabaseSync) 
     const past = learned(db, user.id);
     const applied = appliedPostings(db, user.id);
     const keep = new Map<string, Row>();
-    const marked = (row: Row) => row.acquired_by === 'link' || row.hidden === 1 || row.feedback !== null;
+    const marked = (row: Row) => row.acquired_by === 'link' || row.hidden === 1 || row.feedback !== null || row.confirmed === 1;
     for (const row of rows) { const k = postingKey(row.company, row.title); const cur = keep.get(k); if (!cur || (!marked(cur) && marked(row))) keep.set(k, row); }
     const items = rows.filter(row => keep.get(postingKey(row.company, row.title)) === row && !applied(row) && (!profile || row.acquired_by === 'link' || passesFilter(rowFacts(row), profile))).map(row => {
       const j = JSON.parse(row.judgement) as { met: string[]; unmet: string[]; unknown: string[]; reason: string };
@@ -166,7 +166,7 @@ export function registerRecommendations(app: FastifyInstance, db: DatabaseSync) 
         postingId: row.posting_id, source: row.source, linkOnly: row.acquired_by === 'link', url: row.url, externalApplyUrl: row.external_apply_url,
         title: row.title, company: row.company, deadline: row.deadline, alwaysHire: row.always_hire === 1, postingStatus: postingStatus(row, now), closedAt: row.closed_at,
         companyType: row.company_type, employeeCount: row.employee_count, checkedAt: row.checked_at,
-        classification: row.classification, met: j.met, unmet: j.unmet, unknown: j.unknown, reason: j.reason, hidden: row.hidden === 1, feedback: row.feedback, feedbackReason: row.feedback_reason, restored: row.restored === 1, evaluatedAt: row.evaluated_at,
+        classification: row.classification, met: j.met, unmet: j.unmet, unknown: j.unknown, reason: j.reason, hidden: row.hidden === 1, feedback: row.feedback, feedbackReason: row.feedback_reason, restored: row.restored === 1, confirmed: row.confirmed === 1, evaluatedAt: row.evaluated_at,
         boost: pref.boost, signals: pref.signals, firstSeenAt: row.first_seen_at,
         applied: past.applied.get(companyKey(row.company)) ?? null,
         requiredYears: requiredYears(JSON.parse(row.careers) as { type: string; fromYears: number | null }[]), jobFamilies: postingFamilies(row.requirements),
@@ -197,21 +197,22 @@ export function registerRecommendations(app: FastifyInstance, db: DatabaseSync) 
     return r.changes === 1 ? { closedAt } : reply.status(404).send({ message: '찾을 수 없습니다.' });
   });
 
-  // 피드백·제외 복구: 그 사용자 목록에서만 순서·표시를 바꾼다. 별로(down)는 숨김으로도 처리한다. 다시 판정해도 유지된다.
+  // 피드백·제외 복구·미확인 직접 확인: 그 사용자 목록에서만 순서·표시를 바꾼다. 별로(down)는 숨김으로도 처리한다. 다시 판정해도 유지된다.
   app.put<{ Params: { id: string } }>('/recommendations/:id/feedback', async (request, reply) => {
     const user = requireUser(db, request, reply);
     if (!user) return reply;
     const body = recommendationFeedbackSchema.safeParse(request.body);
     if (!body.success) return reply.status(400).send({ message: '요청을 확인하세요.' });
-    const current = db.prepare('SELECT feedback, restored, hidden FROM recommendations WHERE user_id = ? AND posting_id = ?').get(user.id, request.params.id) as { feedback: string | null; restored: number; hidden: number } | undefined;
+    const current = db.prepare('SELECT feedback, restored, confirmed, hidden FROM recommendations WHERE user_id = ? AND posting_id = ?').get(user.id, request.params.id) as { feedback: string | null; restored: number; confirmed: number; hidden: number } | undefined;
     if (!current) return reply.status(404).send({ message: '찾을 수 없습니다.' });
     const feedback = body.data.feedback === undefined ? current.feedback : body.data.feedback;
     const restored = body.data.restored === undefined ? current.restored : body.data.restored ? 1 : 0;
+    const confirmed = body.data.confirmed === undefined ? current.confirmed : body.data.confirmed ? 1 : 0;
     const hidden = body.data.feedback === 'down' ? 1 : body.data.feedback !== undefined && current.feedback === 'down' ? 0 : current.hidden;
     // 이유는 별로일 때만 남긴다(별로를 지우거나 좋아요로 바꾸면 지움). 이유 없이 다른 값만 바꾸면 기존 이유를 둔다.
     const reason = feedback !== 'down' ? null : body.data.reason !== undefined ? body.data.reason : (db.prepare('SELECT feedback_reason FROM recommendations WHERE user_id = ? AND posting_id = ?').get(user.id, request.params.id) as { feedback_reason: string | null }).feedback_reason;
-    db.prepare('UPDATE recommendations SET feedback = ?, feedback_reason = ?, restored = ?, hidden = ? WHERE user_id = ? AND posting_id = ?').run(feedback, reason, restored, hidden, user.id, request.params.id);
-    return { feedback, reason, restored: restored === 1, hidden: hidden === 1 };
+    db.prepare('UPDATE recommendations SET feedback = ?, feedback_reason = ?, restored = ?, confirmed = ?, hidden = ? WHERE user_id = ? AND posting_id = ?').run(feedback, reason, restored, confirmed, hidden, user.id, request.params.id);
+    return { feedback, reason, restored: restored === 1, confirmed: confirmed === 1, hidden: hidden === 1 };
   });
 
   // 이력서에서 프로필 초안을 만든다. 화면을 떠나도 서버가 끝까지 만들고, 결과는 GET /profile/draft로 읽는다.

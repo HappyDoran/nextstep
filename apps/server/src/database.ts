@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync, chmodSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 26;
+export const SCHEMA_VERSION = 27;
 
 // 쓰기 트랜잭션(BEGIN IMMEDIATE)에서 fn을 동기로 실행한다. fn 안에서 await하지 않는다.
 // fn이 직접 ROLLBACK하고 돌아오면 COMMIT하지 않고, 예외면 되돌린 뒤 다시 던진다.
@@ -433,6 +433,11 @@ export function openDatabase(filename: string) {
       // AI 해석이 잘못된 출력·시간 초과로 한도(3번)에 이른 메일은 연결 불명에 멈춰 있었다(2026-11-17 실제 1건).
       // 이제 한도에서 제목 정보로 반영하거나 확인 요청으로 넘기므로, 멈춘 메일을 한 번 더 해석하게 되돌린다.
       db.exec("UPDATE mail_messages SET interpret_attempts = 2 WHERE outcome = 'unlinked' AND interpret_attempts >= 3; PRAGMA user_version = 26;");
+    }
+    if (version < 27) {
+      // 미확인 직접 풀기(2027-01-02): 사용자가 원문에서 조건을 확인한 미확인 공고는 기본으로 본다. 다시 판정해도 유지한다.
+      if (!db.prepare("SELECT 1 FROM pragma_table_info('recommendations') WHERE name = 'confirmed'").get()) db.exec('ALTER TABLE recommendations ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 0');
+      db.exec('PRAGMA user_version = 27');
     }
     db.exec('COMMIT');
     // 버전 확인 뒤에 설정해 거부한 미래 DB의 저널 모드를 바꾸지 않는다.

@@ -236,7 +236,7 @@ test('사용자 필터에 맞지 않는 공고는 판정하지 않고, 필터를
   } finally { await s.done(); }
 });
 
-test('좋아요·별로·제외 복구는 그 사용자 목록에만 반영되고 다시 판정해도 유지된다', async () => {
+test('좋아요·별로·제외 복구·미확인 직접 확인은 그 사용자 목록에만 반영되고 다시 판정해도 유지된다', async () => {
   const s = await setup();
   try {
     const a = await s.signup('a@example.com');
@@ -248,7 +248,7 @@ test('좋아요·별로·제외 복구는 그 사용자 목록에만 반영되�
     const fb = (cookie, id, body) => s.app.inject({ method: 'PUT', url: `/recommendations/${id}/feedback`, headers: { cookie }, payload: body });
     assert.equal((await fb(b, first.postingId, { feedback: 'up' })).statusCode, 404);
     assert.equal((await fb(a, first.postingId, {})).statusCode, 400);
-    assert.deepEqual((await fb(a, second.postingId, { feedback: 'up' })).json(), { feedback: 'up', reason: null, restored: false, hidden: false });
+    assert.deepEqual((await fb(a, second.postingId, { feedback: 'up' })).json(), { feedback: 'up', reason: null, restored: false, confirmed: false, hidden: false });
     // 별로는 숨김으로도 처리하고, 피드백을 지우면 숨김도 풀린다.
     assert.equal((await fb(a, first.postingId, { feedback: 'down' })).json().hidden, true);
     // 별로 이유는 별로일 때만 남고 목록에 보인다. 정해진 이유만 받는다.
@@ -257,6 +257,9 @@ test('좋아요·별로·제외 복구는 그 사용자 목록에만 반영되�
     assert.equal((await fb(a, first.postingId, { feedback: 'down', reason: '아무거나' })).statusCode, 400);
     assert.equal((await fb(a, first.postingId, { feedback: null })).json().hidden, false);
     assert.equal((await fb(a, first.postingId, { restored: true })).json().restored, true);
+    // 미확인 직접 확인: 원문에서 조건을 본 사용자가 표시하고 되돌릴 수 있다.
+    assert.equal((await fb(a, second.postingId, { confirmed: true })).json().confirmed, true);
+    assert.equal((await fb(a, second.postingId, { confirmed: 'x' })).statusCode, 400);
     // 같은 분류 안에서 좋아요가 위로 온다.
     let items = (await s.app.inject({ url: '/recommendations', headers: { cookie: a } })).json().items;
     assert.equal(items[0].postingId, second.postingId);
@@ -269,6 +272,8 @@ test('좋아요·별로·제외 복구는 그 사용자 목록에만 반영되�
     items = (await s.app.inject({ url: '/recommendations', headers: { cookie: a } })).json().items;
     assert.equal(items.find(i => i.postingId === second.postingId).feedback, 'up');
     assert.equal(items.find(i => i.postingId === first.postingId).restored, true);
+    assert.equal(items.find(i => i.postingId === second.postingId).confirmed, true);
+    assert.equal((await fb(a, second.postingId, { confirmed: false })).json().confirmed, false);
   } finally { await s.done(); }
 });
 
