@@ -21,9 +21,11 @@ export type WantedPosting = {
   location: string | null;
   remote: boolean | null;
   externalApplyUrl: string | null;
-  // 원티드 상세에는 기업 유형·직원 수가 없어 미확인으로 둔다.
+  // 원티드 상세에는 기업 유형·직원 수가 없다. 직원 수는 회사 페이지에서 따로 읽는다(fetchWanted).
   companyType: null;
   employeeCount: null;
+  companyId: number | null;
+  processText: string | null;
   body: { mainTasks: string; requirements: string; preferred: string };
 };
 
@@ -32,7 +34,8 @@ type Detail = {
   position?: string;
   status?: string;
   due_time?: string | null;
-  company?: { company_name?: string };
+  company?: { company_name?: string; company_id?: number };
+  hire_rounds?: string | null;
   address?: { location?: string; district?: string } | null;
   career?: { annual_from?: number | null; annual_to?: number | null; is_newbie?: boolean; is_expert?: boolean } | null;
   is_remote_work?: boolean | null;
@@ -94,6 +97,8 @@ export function parseDetail(id: string, html: string): WantedPosting | { code: '
     externalApplyUrl: d.out_link && /^https:\/\//.test(d.out_link) ? d.out_link : null,
     companyType: null,
     employeeCount: null,
+    companyId: d.company.company_id ?? null,
+    processText: d.hire_rounds ?? null,
     body: { mainTasks: d.main_tasks ?? '', requirements: d.requirements ?? '', preferred: d.preferred_points ?? '' },
   };
 }
@@ -107,9 +112,24 @@ export async function fetchWanted(id: string): Promise<CollectedPosting | Collec
   const body = [`[주요업무]\n${p.body.mainTasks}`, `[자격요건]\n${p.body.requirements}`, `[우대사항]\n${p.body.preferred}`].join('\n\n');
   return {
     source: 'wanted', sourceId: id, url: p.url, title: p.title, company: p.company, deadline: p.deadline, alwaysHire: p.alwaysHire,
-    location: p.location, remote: p.remote, careers: p.careers, companyType: null, employeeCount: null, externalApplyUrl: p.externalApplyUrl,
-    body: p.active ? body : null, bodyFailure: p.active ? null : 'closed',
+    location: p.location, remote: p.remote, careers: p.careers, companyType: null, employeeCount: p.companyId ? await companyEmployees(p.companyId) : null, externalApplyUrl: p.externalApplyUrl,
+    body: p.active ? body : null, bodyFailure: p.active ? null : 'closed', processText: p.processText,
   };
+}
+
+// 회사 페이지(/company/:id, robots 허용)의 직원 수. 국민연금 가입자 수 기준이라 실제보다 적을 수 있다(2027-01-02 확인: 포스타입 58명, source NPS).
+// ponytail: 프로세스 메모리 캐시(재시작하면 다시 받음). 회사당 한 번이면 충분해 DB에 두지 않는다.
+const employees = new Map<number, number | null>();
+export function parseEmployees(html: string) {
+  const n = Number(html.match(/\\?"employee\\?":\{\\?"total\\?":(\d+)/)?.[1]);
+  return n > 0 ? n : null;
+}
+async function companyEmployees(id: number) {
+  if (!employees.has(id)) {
+    const page = await politeGet(`${ORIGIN}/company/${id}`);
+    employees.set(id, 'text' in page ? parseEmployees(page.text) : null);
+  }
+  return employees.get(id)!;
 }
 
 // 원티드 목록의 시·도 지역 값(서울·경기 성남시 실제 확인, 나머지는 같은 규칙).

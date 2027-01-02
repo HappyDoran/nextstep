@@ -161,4 +161,17 @@ test('채용 절차: 제목 뒤 화살표 줄을 단계로 읽고, 절차가 아
   assert.deepEqual(parseProcess('채용 절차 서류전형 → 1차면접 → 2차면접 → 최종합격 🛎️ 유의사항 허위 기재 시'), ['서류전형', '1차면접', '2차면접', '최종합격']);
   assert.deepEqual(parseProcess('서류전형 - 실무면접 - 인성검사 - 임원면접 -채용검진 - 최종합격\r\n• 근무지역 : 서울', true), ['서류전형', '실무면접', '인성검사', '임원면접', '채용검진', '최종합격']);
   assert.equal(parseProcess('서류 통과자에 한해 개별 연락 후 대면 면접', true), null);
+  assert.deepEqual(parseProcess('■ 서류전형 > 인·적성검사 > 과제 또는 라이브 코딩(필요시) > 최종합격', true), ['서류전형', '인·적성검사', '과제 또는 라이브 코딩(필요시)', '최종합격']);
+});
+
+test('원티드: 상세의 회사 ID·절차 칸(hire_rounds)을 읽고, 회사 페이지에서 직원 수를 읽는다', async () => {
+  const { parseProcess } = await import('../dist/sources/process.js');
+  const base = { id: 3, position: '가상 프론트엔드', status: 'active', company: { company_name: '가상회사', company_id: 77 }, hire_rounds: '• 지원서 제출 ＞ 인터뷰 전형 ＞ 처우 협의 ＞ 최종합격\n• 모든 입사자는 수습 90일', main_tasks: '업무', requirements: '자격', preferred_points: '우대' };
+  const parsed = wanted.parseDetail('3', page({ initialData: base }));
+  assert.equal(parsed.companyId, 77);
+  assert.deepEqual(parseProcess(parsed.processText, true), ['지원서 제출', '인터뷰 전형', '처우 협의', '최종합격']);
+  // 회사 페이지는 RSC 조각 안에 이스케이프된 JSON으로 온다(2027-01-02 실제 형식).
+  assert.equal(wanted.parseEmployees('x\\"employee\\":{\\"total\\":58,\\"hired\\":null,\\"source\\":\\"NPS\\"}'), 58);
+  assert.equal(wanted.parseEmployees('"employee":{"total":0}'), null);
+  assert.equal(wanted.parseEmployees('<html></html>'), null);
 });
