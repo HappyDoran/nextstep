@@ -38,7 +38,7 @@ type Applied = { status: string; updatedAt: string };
 type Learned = { likedCompanies: string[]; dislikedCompanies: string[]; applied: Map<string, Applied> };
 function learned(db: DatabaseSync, userId: string): Learned {
   const applied = new Map<string, Applied>();
-  const apps = db.prepare("SELECT company, status, updated_at FROM applications WHERE user_id = ? AND status <> '미지원' ORDER BY updated_at DESC").all(userId) as { company: string; status: string; updated_at: string }[];
+  const apps = db.prepare("SELECT company, status, updated_at FROM applications WHERE user_id = ? AND status <> '미지원' ORDER BY updated_at DESC, rowid DESC").all(userId) as { company: string; status: string; updated_at: string }[];
   for (const a of apps) { const k = companyKey(a.company); if (k && !applied.has(k)) applied.set(k, { status: a.status, updatedAt: a.updated_at }); }
   // 불합격한 회사는 회사 전체를 뺀다: 같은 회사의 다른 지원 건·좋아요가 있어도 올리지 않는다.
   const rejected = new Set(apps.filter(a => a.status === '불합격').map(a => companyKey(a.company)));

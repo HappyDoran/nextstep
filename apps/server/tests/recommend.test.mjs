@@ -566,7 +566,9 @@ test('본문이 이미지뿐인 공고는 저장할 때 글자를 읽어 조건�
     // 차단·받기 실패 같은 일시 실패(imageText가 던짐)는 못 읽음 표시를 남기지 않고, 다음 갱신 한 번은 건너뛴 뒤 그다음 갱신이 다시 읽는다.
     const read = deps.imageText;
     deps.imageText = async (urls, referer) => { images.push([urls, referer]); throw new Error('image_unread'); };
-    deps.collect.jobkorea = unreadOnly('https://img.example.com/4.png');
+    // 같은 공고가 한 실행에 두 번(여러 직군) 들어와도 두 번째 사본이 'retry'를 지우거나 건너뛰는 실행에서 다시 읽지 않는다.
+    const twice = unreadOnly('https://img.example.com/4.png');
+    deps.collect.jobkorea = async () => { const { postings } = await twice(); return { postings: [...postings, ...postings], failures: [] }; };
     assert.deepEqual(await again(), ['https://img.example.com/4.png']);
     deps.imageText = read;
     assert.deepEqual(await again(), []);

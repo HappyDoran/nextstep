@@ -68,11 +68,14 @@ async function withImageBody(db: DatabaseSync, deps: PipelineDeps, userId: strin
   const images = p.bodyImages.join('\n');
   const row = db.prepare('SELECT image_text_failed FROM postings WHERE id = ? AND owner_user_id = ?').get(postingId, userId) as { image_text_failed: string | null } | undefined;
   const mark = (value: string | null) => db.prepare('UPDATE postings SET image_text_failed = ? WHERE id = ? AND owner_user_id = ?').run(value, postingId, userId);
-  if (!force && row?.image_text_failed === RETRY_LATER) { mark(null); return p; }
+  // 같은 공고가 한 실행에 여러 직군으로 다시 들어오면, 이번 실행에서 일시 실패했거나 'retry'로 건너뛴 공고는 그대로 건너뛴다(retry를 지우거나 다시 읽지 않게).
+  const skipThisRun = () => { (counts.retried ??= new Set()).add(postingId); return p; };
+  if (!force && counts.retried?.has(postingId)) return p;
+  if (!force && row?.image_text_failed === RETRY_LATER) { mark(null); return skipThisRun(); }
   if ((!force && row?.image_text_failed === images) || counts.imageReads >= IMAGE_POSTING_LIMIT) return p;
   counts.imageReads++;
   let body: string | null;
-  try { body = await deps.imageText(p.bodyImages, p.url); } catch { mark(RETRY_LATER); return p; }
+  try { body = await deps.imageText(p.bodyImages, p.url); } catch { mark(RETRY_LATER); return skipThisRun(); }
   mark(body ? null : images);
   return body ? { ...p, body } : p;
 }
@@ -87,7 +90,7 @@ const RECHECK_AFTER_MS = 3 * 60 * 60_000;
 const RECHECK_HOUR = 0;
 // 실패 원인 코드만 센다(요청 본문은 남기지 않는다).
 const failureCode = (error: unknown) => (error as { code?: string }).code ?? 'internal';
-type Counts = { aiFailures: number; aiFailureCodes: Record<string, number>; localExtracts?: number; imageReads: number };
+type Counts = { aiFailures: number; aiFailureCodes: Record<string, number>; localExtracts?: number; imageReads: number; retried?: Set<string> };
 function countFailure(counts: Counts, error: unknown) {
   counts.aiFailures++;
   const code = failureCode(error);
