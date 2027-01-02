@@ -434,8 +434,12 @@ test('공고 갱신: 이미 분석한 공고는 수집기가 건너뛰게 하고
     const a = await s.signup('a@example.com');
     const seen = [];
     const many = Array.from({ length: 45 }, (_, i) => posting('saramin', String(100 + i), `프론트엔드 ${i}`));
+    // 상한이 찬 뒤의 이미지 공고는 읽어도 조건을 못 뽑으므로(내 AI 없음) 글자 인식 자리를 쓰지 않는다.
+    many.push({ ...posting('saramin', '200', '이미지 공고', null), bodyFailure: 'body_image_only', bodyImages: ['https://img.example.com/200.png'] });
     const calls = [];
     const deps = fakeDeps(calls);
+    let imageReads = 0;
+    deps.imageText = async () => { imageReads++; return null; };
     const empty = async () => ({ postings: [], failures: [] });
     deps.collect = {
       saramin: async (_family, limit, _profile, skip) => { seen.push({ limit, skipKnown: skip('100'), skipNew: skip('999') }); return { postings: many.filter(p => !skip(p.sourceId)), failures: [] }; },
@@ -448,12 +452,14 @@ test('공고 갱신: 이미 분석한 공고는 수집기가 건너뛰게 하고
     };
     await run();
     assert.equal(calls.filter(c => c.startsWith('extract:')).length, 40);
+    assert.equal(imageReads, 0);
     assert.deepEqual(seen[0], { limit: 15, skipKnown: false, skipNew: false });
     // 두 번째 실행: 분석한 공고는 건너뛰고, 상한으로 못 뽑은 5건만 다시 받아 뽑는다.
     calls.length = 0;
     await run();
     assert.equal(seen[1].skipKnown, true);
     assert.equal(calls.filter(c => c.startsWith('extract:')).length, 5);
+    assert.equal(imageReads, 1);
   } finally { await s.done(); }
 });
 
@@ -543,6 +549,53 @@ test('본문이 이미지뿐인 공고는 저장할 때 글자를 읽어 조건�
     const unread = items.find(i => i.title === '못 읽은 이미지 공고');
     assert.equal(unread.classification, '미확인');
     assert.match(unread.reason, /본문이 이미지/);
+    // 못 읽은 공고는 같은 이미지면 다음 갱신에서 다시 읽지 않고, 이미지가 바뀌면 다시 읽는다.
+    const again = async () => {
+      images.length = 0;
+      await s.app.inject({ method: 'POST', url: '/postings/refresh', headers: { cookie: a } });
+      const db2 = openDatabase(s.path);
+      try { await runNext(db2, createHandler(db2, deps)); } finally { db2.close(); }
+      return images.map(([u]) => u[0]);
+    };
+    // (조건을 뽑은 공고 7은 실제 수집기가 건너뛴다.)
+    const unreadOnly = image => async () => ({ postings: [{ ...posting('jobkorea', '8', '못 읽은 이미지 공고', null), bodyFailure: 'body_image_only', bodyImages: [image] }], failures: [] });
+    deps.collect.jobkorea = unreadOnly('https://img.example.com/2.png');
+    assert.deepEqual(await again(), []);
+    deps.collect.jobkorea = unreadOnly('https://img.example.com/3.png');
+    assert.deepEqual(await again(), ['https://img.example.com/3.png']);
+    // 차단·받기 실패 같은 일시 실패(imageText가 던짐)는 못 읽음 표시를 남기지 않고, 다음 갱신 한 번은 건너뛴 뒤 그다음 갱신이 다시 읽는다.
+    const read = deps.imageText;
+    deps.imageText = async (urls, referer) => { images.push([urls, referer]); throw new Error('image_unread'); };
+    // 같은 공고가 한 실행에 두 번(여러 직군) 들어와도 두 번째 사본이 'retry'를 지우거나 건너뛰는 실행에서 다시 읽지 않는다.
+    const twice = unreadOnly('https://img.example.com/4.png');
+    deps.collect.jobkorea = async () => { const { postings } = await twice(); return { postings: [...postings, ...postings], failures: [] }; };
+    assert.deepEqual(await again(), ['https://img.example.com/4.png']);
+    deps.imageText = read;
+    assert.deepEqual(await again(), []);
+    assert.deepEqual(await again(), ['https://img.example.com/4.png']);
+    assert.deepEqual(await again(), []);
+    // 링크로 직접 넣으면 못 읽음 표시가 있어도 다시 읽는다.
+    images.length = 0;
+    deps.fetchOne.jobkorea = async () => ({ ...posting('jobkorea', '8', '못 읽은 이미지 공고', null), bodyFailure: 'body_image_only', bodyImages: ['https://img.example.com/4.png'] });
+    await s.app.inject({ method: 'POST', url: '/postings/link', headers: { cookie: a }, payload: { url: 'https://www.jobkorea.co.kr/Recruit/GI_Read/8' } });
+    const db3 = openDatabase(s.path);
+    try { await runNext(db3, createHandler(db3, deps)); } finally { db3.close(); }
+    assert.deepEqual(images.map(([u]) => u[0]), ['https://img.example.com/4.png']);
+  } finally { await s.done(); }
+});
+
+test('한 번 갱신에서 글자를 읽는 이미지 공고는 10건까지이고 나머지는 다음 갱신이 읽는다', async () => {
+  const s = await setup();
+  try {
+    const a = await s.signup('a@example.com');
+    await s.app.inject({ method: 'POST', url: '/postings/refresh', headers: { cookie: a } });
+    const deps = fakeDeps([]);
+    let reads = 0;
+    deps.collect.jobkorea = async () => ({ postings: Array.from({ length: 12 }, (_, i) => ({ ...posting('jobkorea', `i${i}`, `이미지 공고 ${i}`, null), bodyFailure: 'body_image_only', bodyImages: [`https://img.example.com/${i}.png`] })), failures: [] });
+    deps.imageText = async () => { reads++; return null; };
+    const db = openDatabase(s.path);
+    try { await runNext(db, createHandler(db, deps)); } finally { db.close(); }
+    assert.equal(reads, 10);
   } finally { await s.done(); }
 });
 

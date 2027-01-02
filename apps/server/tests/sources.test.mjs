@@ -176,6 +176,46 @@ test('이미지 본문: https 이미지 주소만 앞 6장까지 모으고, 글�
   assert.equal(cleanOcrText('자격요건\n* Figma\n[우데사항]\n우대 사항\n- Go\nSS ==\n~ ㅡ =\n| |l |\n@ 으 ~ ㆍ'), '자격요건\n* Figma\n[우데사항]\n우대 사항\n- Go');
 });
 
+test('이미지 본문: 일시 실패(받기 실패·차단·이미지 아님·글자 인식 오류)면 읽은 글이 100자 미만일 때 던지고, 영구 실패(404)는 읽은 것으로 쳐 못 읽음(null)이다', async () => {
+  const { imageBodyText } = await import('../dist/sources/image-body.js');
+  const original = globalThis.fetch;
+  const headers = type => ({ get: name => name === 'content-type' ? type : null });
+  const image = { ok: true, status: 200, headers: headers('image/png'), arrayBuffer: async () => new ArrayBuffer(4) };
+  const responses = {
+    ok: async () => image,
+    network: async () => { throw new TypeError('fetch failed'); },
+    blocked: async () => ({ ok: false, status: 429, headers: headers(null) }),
+    missing: async () => ({ ok: false, status: 404, headers: headers(null) }),
+    html: async () => ({ ok: true, status: 200, headers: headers('text/html'), arrayBuffer: async () => new ArrayBuffer(4) }),
+  };
+  let fetched = 0;
+  globalThis.fetch = async url => { fetched++; return responses[new URL(url).pathname.slice(1)](); };
+  const short = async () => '자격요건 React 3년';
+  const long = async () => 'React 실무 경험 3년 이상 '.repeat(8);
+  const urls = names => names.map(n => `https://img.example.com/${n}`);
+  try {
+    await assert.rejects(imageBodyText(urls(['ok', 'network']), 'https://example.com', short), /image_unread/);
+    // 403·429를 준 호스트는 같은 프로세스에서 다시 요청하지 않는다(일시 실패라 던짐).
+    await assert.rejects(imageBodyText(['https://cdn.blocked.example/blocked'], 'https://example.com', short), /image_unread/);
+    fetched = 0;
+    await assert.rejects(imageBodyText(['https://cdn.blocked.example/ok'], 'https://example.com', long), /image_unread/);
+    assert.equal(fetched, 0);
+    await assert.rejects(imageBodyText(urls(['ok']), 'https://example.com', async () => null), /image_unread/);
+    // 200인데 이미지가 아닌 응답(차단 페이지·캡차 HTML)도 일시 실패다.
+    await assert.rejects(imageBodyText(urls(['html']), 'https://example.com', short), /image_unread/);
+    assert.equal(await imageBodyText(urls(['ok', 'missing']), 'https://example.com', short), null);
+    assert.equal(await imageBodyText(urls(['ok']), 'https://example.com', long), ('React 실무 경험 3년 이상 '.repeat(8)).trim());
+    // 뒤쪽 이미지가 일시 실패해도 앞에서 100자 이상 읽었으면 그 글을 쓴다.
+    assert.equal(await imageBodyText(urls(['ok', 'network']), 'https://example.com', long), ('React 실무 경험 3년 이상 '.repeat(8)).trim());
+    // 앞 이미지(스페이서·추적 픽셀)가 일시 실패해도 뒤 이미지를 읽는다.
+    assert.equal(await imageBodyText(urls(['html', 'ok']), 'https://example.com', long), ('React 실무 경험 3년 이상 '.repeat(8)).trim());
+    // 공고당 2분이 지나 글자 인식을 못 한 이미지가 남으면 일시 실패다(못 읽음 표시 안 함).
+    const now = Date.now;
+    const slow = async () => { const later = now() + 121_000; Date.now = () => later; return '자격요건 React 3년'; };
+    try { await assert.rejects(imageBodyText(urls(['ok', 'ok']), 'https://example.com', slow), /image_unread/); } finally { Date.now = now; }
+  } finally { globalThis.fetch = original; }
+});
+
 test('채용 절차: 제목 뒤 화살표 줄을 단계로 읽고, 절차가 아닌 화살표·제목 없는 줄은 읽지 않는다', async () => {
   const { parseProcess } = await import('../dist/sources/process.js');
   assert.deepEqual(parseProcess('[전형절차]\r\n 전형절차 : 서류전형 → 1차면접 → 인적성검사 → 2차면접 → 최종합격\r\n\r\n• 필요 시 레퍼런스 체크'), ['서류전형', '1차면접', '인적성검사', '2차면접', '최종합격']);

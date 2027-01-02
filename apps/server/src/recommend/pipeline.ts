@@ -46,16 +46,37 @@ export const defaultDeps: PipelineDeps = {
 // 본문이 이미지뿐인 공고는 저장할 때 한 번만 글자를 읽어 조건 추출에 쓴다(이미 분석한 공고는 수집기가 건너뛰어 다시 읽지 않음).
 // 공고의 body_failure는 그대로 body_image_only로 두고, 판정 근거에 '이미지에서 읽은 본문'을 남긴다.
 // 본문(이미지에서 읽은 글 포함)에서 채용 절차를 읽어 둔다. 못 읽으면 이전 값을 지우지 않는다.
-async function readBody(db: DatabaseSync, deps: PipelineDeps, userId: string, postingId: string, p: CollectedPosting) {
-  const full = await withImageBody(p, deps);
+async function readBody(db: DatabaseSync, deps: PipelineDeps, userId: string, postingId: string, p: CollectedPosting, counts: Counts, ai: AiState, force = false) {
+  const full = await withImageBody(db, deps, userId, postingId, p, counts, ai, force);
   const process = parseProcess(full.processText, true) ?? parseProcess(full.body);
   if (process) db.prepare('UPDATE postings SET process = ? WHERE id = ? AND owner_user_id = ?').run(JSON.stringify(process), postingId, userId);
   return full;
 }
 
-async function withImageBody(p: CollectedPosting, deps: PipelineDeps): Promise<CollectedPosting> {
+// 갱신 시간(2027-01-02: 이미지 공고 30건을 읽은 갱신이 17분→49분): 공고 하나가 서버에서 최대 2분(이미지 6장 × 받기 간격 2.5초 + 글자 인식 약 6.4초)이라
+// 한 번 실행에서 글자를 읽는 공고 수를 묶고, 남은 공고는 조건이 없어 다음 갱신이 다시 받아 읽는다.
+// 이미지를 받아 글자 인식까지 했는데 100자를 못 읽은 공고만 이미지 주소를 남겨 같은 이미지면 다시 읽지 않는다(이미지가 바뀌면 다시 읽음).
+// 일시 실패(차단·받기 실패·tesseract 오류, imageText가 던짐)면 'retry'를 남겨 다음 갱신 한 번은 한도에 세지 않고 건너뛰고 그다음 갱신이 다시 읽는다.
+// 수집 순서가 늘 같아 계속 일시 실패하는 앞쪽 공고가 한도를 모두 차지하지 않게 하려는 것이다.
+// 링크로 직접 넣은 공고(force)는 사용자가 다시 읽기를 바란 것이라 표시를 무시한다.
+// 로컬 추출 상한이 찼고 내 AI로 보낼 경로도 없으면 읽어도 조건을 못 뽑아 다음 갱신이 또 읽으므로, 글자 인식 자리를 쓰지 않고 건너뛴다.
+const IMAGE_POSTING_LIMIT = 10;
+const RETRY_LATER = 'retry';
+async function withImageBody(db: DatabaseSync, deps: PipelineDeps, userId: string, postingId: string, p: CollectedPosting, counts: Counts, ai: AiState, force: boolean): Promise<CollectedPosting> {
   if (p.body || p.bodyFailure !== 'body_image_only' || !p.bodyImages?.length) return p;
-  const body = await deps.imageText(p.bodyImages, p.url).catch(() => null);
+  if ((counts.localExtracts ?? 0) >= LOCAL_EXTRACT_LIMIT && !primaryProvider(db, userId, postingId, ai)) return p;
+  const images = p.bodyImages.join('\n');
+  const row = db.prepare('SELECT image_text_failed FROM postings WHERE id = ? AND owner_user_id = ?').get(postingId, userId) as { image_text_failed: string | null } | undefined;
+  const mark = (value: string | null) => db.prepare('UPDATE postings SET image_text_failed = ? WHERE id = ? AND owner_user_id = ?').run(value, postingId, userId);
+  // 같은 공고가 한 실행에 여러 직군으로 다시 들어오면, 이번 실행에서 일시 실패했거나 'retry'로 건너뛴 공고는 그대로 건너뛴다(retry를 지우거나 다시 읽지 않게).
+  const skipThisRun = () => { (counts.retried ??= new Set()).add(postingId); return p; };
+  if (!force && counts.retried?.has(postingId)) return p;
+  if (!force && row?.image_text_failed === RETRY_LATER) { mark(null); return skipThisRun(); }
+  if ((!force && row?.image_text_failed === images) || counts.imageReads >= IMAGE_POSTING_LIMIT) return p;
+  counts.imageReads++;
+  let body: string | null;
+  try { body = await deps.imageText(p.bodyImages, p.url); } catch { mark(RETRY_LATER); return skipThisRun(); }
+  mark(body ? null : images);
   return body ? { ...p, body } : p;
 }
 
@@ -69,7 +90,7 @@ const RECHECK_AFTER_MS = 3 * 60 * 60_000;
 const RECHECK_HOUR = 0;
 // 실패 원인 코드만 센다(요청 본문은 남기지 않는다).
 const failureCode = (error: unknown) => (error as { code?: string }).code ?? 'internal';
-type Counts = { aiFailures: number; aiFailureCodes: Record<string, number>; localExtracts?: number };
+type Counts = { aiFailures: number; aiFailureCodes: Record<string, number>; localExtracts?: number; imageReads: number; retried?: Set<string> };
 function countFailure(counts: Counts, error: unknown) {
   counts.aiFailures++;
   const code = failureCode(error);
@@ -129,11 +150,18 @@ async function storeRequirements(db: DatabaseSync, deps: PipelineDeps, userId: s
   const need = send ? missingProviders(db, userId, postingId, ai.registeredProviders) : [];
   const input = postingTaskInput({ id: postingId, title: p.title, company: p.company, body: p.body });
   if (fresh && (isRemote(current?.provider) || !send)) { queuePosting(db, userId, postingId, input, need); return []; }
-  const primary = ai.settings.sendPostings ? ai.providers.find(provider => need.includes(provider)) : undefined;
+  const primary = ai.providers.find(provider => need.includes(provider));
   if (primary) return queuePosting(db, userId, postingId, input, need, { provider: primary, fallbackAt: new Date(Date.now() + (deps.waitMs ?? POSTING_WAIT_MS)).toISOString() });
   if (!fresh) await extractLocal(db, deps, userId, postingId, { title: p.title, company: p.company, body: p.body }, counts);
   queuePosting(db, userId, postingId, input, need);
   return [];
+}
+
+// 이 공고를 지금 보낼 내 AI 경로(Codex 우선). 없으면 undefined.
+function primaryProvider(db: DatabaseSync, userId: string, postingId: string, ai: AiState) {
+  if (!ai.registered || !ai.settings.sendPostings) return undefined;
+  const need = missingProviders(db, userId, postingId, ai.registeredProviders);
+  return ai.providers.find(provider => need.includes(provider));
 }
 
 async function extractLocal(db: DatabaseSync, deps: PipelineDeps, userId: string, postingId: string, p: { title: string; company: string; body: string }, counts: Counts) {
@@ -321,7 +349,7 @@ export function createHandler(db: DatabaseSync, deps: PipelineDeps = defaultDeps
     if (!basis) return { status: '실패', errorCode: 'profile_or_resume_missing', result: {} };
     // 차단 기록은 실행 단위로 둔다. 다음 실행에서는 다시 한 번 시도한다.
     resetBlockedHosts();
-    const counts = { collected: 0, judged: 0, notHiring: 0, duplicates: 0, filteredOut: 0, aiFailures: 0, aiFailureCodes: {} as Record<string, number>, sourceFailures: [] as CollectFailure[], sourceCollected: {} as Record<string, number> };
+    const counts = { collected: 0, judged: 0, notHiring: 0, duplicates: 0, filteredOut: 0, aiFailures: 0, aiFailureCodes: {} as Record<string, number>, sourceFailures: [] as CollectFailure[], sourceCollected: {} as Record<string, number>, imageReads: 0 };
     // 내 AI(실행기)를 지금 쓸 수 있으면 서류·새 공고를 일로 올리고 수집 뒤 최대 10분 기다린다. 남은 것은 로컬로 처리한다.
     const ai = aiState(db, job.userId);
     const waiting: string[] = [];
@@ -334,7 +362,7 @@ export function createHandler(db: DatabaseSync, deps: PipelineDeps = defaultDeps
       const fetched = await deps.fetchOne[link.source](link.id, true);
       if ('code' in fetched) return { status: '실패', errorCode: `fetch_${fetched.code}`, result: {} };
       const id = upsertPosting(db, fetched, 'link', job.userId);
-      waiting.push(...await storeRequirements(db, deps, job.userId, id, await readBody(db, deps, job.userId, id, fetched), counts, ai));
+      waiting.push(...await storeRequirements(db, deps, job.userId, id, await readBody(db, deps, job.userId, id, fetched, counts, ai, true), counts, ai));
       await settleRemote(db, deps, job.userId, waiting, counts);
       await judgeFor(db, deps, job.userId, loadUserBasis(db, job.userId) ?? basis, [db.prepare('SELECT * FROM postings WHERE id = ? AND owner_user_id = ?').get(id, job.userId) as PostingRow], counts);
       return { status: counts.aiFailures ? '일부 실패' : '성공', result: { postingId: id, judged: counts.judged, aiFailures: counts.aiFailures, aiFailureCodes: counts.aiFailureCodes } };
@@ -380,7 +408,7 @@ export function createHandler(db: DatabaseSync, deps: PipelineDeps = defaultDeps
         if ((seen.get(key) ?? p.source) !== p.source) { counts.duplicates++; continue; }
         seen.set(key, p.source);
         const id = upsertPosting(db, p, 'auto', job.userId);
-        waiting.push(...await storeRequirements(db, deps, job.userId, id, await readBody(db, deps, job.userId, id, p), counts, ai));
+        waiting.push(...await storeRequirements(db, deps, job.userId, id, await readBody(db, deps, job.userId, id, p, counts, ai), counts, ai));
         counts.collected++;
       }
       progress(index + 1);
@@ -415,7 +443,7 @@ export async function rejudge(db: DatabaseSync, userId: string) {
   if (!basis) return 0;
   const rows = db.prepare('SELECT p.* FROM postings p WHERE p.owner_user_id = ?').all(userId) as PostingRow[];
   const matching = rows.filter(row => row.acquired_by === 'link' || passesFilter(rowFacts(row), basis.profile));
-  const counts = { judged: 0, aiFailures: 0, aiFailureCodes: {} as Record<string, number> };
+  const counts = { judged: 0, aiFailures: 0, aiFailureCodes: {} as Record<string, number>, imageReads: 0 };
   await judgeFor(db, { ...defaultDeps, candidate: async () => { throw new Error('candidate_not_ready'); } }, userId, basis, matching, counts);
   return counts.judged;
 }
