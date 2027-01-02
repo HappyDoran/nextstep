@@ -494,6 +494,8 @@ test('선호: 제외 회사는 목록에서 빠지고, 관심 회사·선호 기
     assert.equal(item.classification, '기본');
     assert.equal((await s.app.inject({ url: '/jobs/latest', headers: { cookie: a } })).json().overview.basicNow, basicBefore - 1);
     assert.equal((await s.app.inject({ method: 'PATCH', url: `/applications/${saved.id}`, headers: { cookie: a }, payload: { status: '미지원' } })).statusCode, 200);
+    // 지원 이력은 '미지원' 저장을 빼고 만든다: 더 최근인 미지원 건 대신 예전 불합격을 보인다.
+    assert.equal((await list()).find(i => i.postingId === item.postingId).applied.status, '불합격');
     // 제외 회사는 목록에서 빠진다.
     await save({ excludeCompanies: ['가상 회사'] });
     assert.deepEqual(await list(), []);

@@ -33,12 +33,12 @@ const postingFamilies = (requirements: string | null) => {
 // 필수 조건에 든 피하는 기술 하나당 -2. 근거는 목록에 표시한다.
 // 선호 입력은 모두 선택(2026-11-28): 비워 두면 사용자가 이미 남긴 것으로 대신한다.
 // 관심 회사 → 지원 현황에 넣었거나 좋아요한 회사(불합격한 회사는 빼고), 선호 기술 → 프로필 기술, 별로(회사 이유)를 고른 회사는 같은 회사 다른 공고도 내린다.
-// 지원한 회사(2027-01-02 사용자 요청): 회사 이름이 같은 지원 건의 가장 최근 상태를 추천 줄에 보인다. 이름 일부만 같은 계열사는 다른 회사로 본다.
+// 지원한 회사(2027-01-02 사용자 요청): 회사 이름이 같은 지원 건('미지원' 저장은 빼고)의 가장 최근 상태를 추천 줄에 보인다. 이름 일부만 같은 계열사는 다른 회사로 본다.
 type Applied = { status: string; updatedAt: string };
 type Learned = { likedCompanies: string[]; dislikedCompanies: string[]; applied: Map<string, Applied> };
 function learned(db: DatabaseSync, userId: string): Learned {
   const applied = new Map<string, Applied>();
-  const apps = db.prepare('SELECT company, status, updated_at FROM applications WHERE user_id = ? ORDER BY updated_at DESC').all(userId) as { company: string; status: string; updated_at: string }[];
+  const apps = db.prepare("SELECT company, status, updated_at FROM applications WHERE user_id = ? AND status <> '미지원' ORDER BY updated_at DESC").all(userId) as { company: string; status: string; updated_at: string }[];
   for (const a of apps) { const k = companyKey(a.company); if (k && !applied.has(k)) applied.set(k, { status: a.status, updatedAt: a.updated_at }); }
   const liked = db.prepare(`SELECT company FROM applications WHERE user_id = ? AND status <> '불합격'
     UNION SELECT p.company FROM recommendations r JOIN postings p ON p.id = r.posting_id WHERE r.user_id = ? AND p.owner_user_id = ? AND r.feedback = 'up'`).all(userId, userId, userId) as { company: string }[];
