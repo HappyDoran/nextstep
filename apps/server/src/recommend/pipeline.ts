@@ -106,7 +106,8 @@ function upsertPosting(db: DatabaseSync, p: CollectedPosting, acquiredBy: 'auto'
   const values = [p.url, p.title, p.company, p.deadline, p.alwaysHire ? 1 : 0, p.location, p.remote === null ? null : p.remote ? 1 : 0, JSON.stringify(p.careers), p.companyType, p.employeeCount, p.externalApplyUrl, p.bodyFailure, acquiredBy, at] as const;
   if (existing) {
     // 사용자가 링크로 넣은 공고는 자동 수집에 다시 걸려도 링크 공고로 둔다(필터로 숨기지 않음).
-    db.prepare("UPDATE postings SET url = ?, title = ?, company = ?, deadline = ?, always_hire = ?, location = ?, remote = ?, careers = ?, company_type = ?, employee_count = ?, external_apply_url = ?, body_failure = ?, acquired_by = CASE acquired_by WHEN 'link' THEN 'link' ELSE ? END, checked_at = ? WHERE id = ? AND owner_user_id = ?").run(...values, existing.id, ownerUserId);
+    // 직원 수를 이번에 못 읽으면(원티드 재확인·링크는 회사 페이지를 받지 않음) 저장된 값을 지우지 않는다.
+    db.prepare("UPDATE postings SET url = ?, title = ?, company = ?, deadline = ?, always_hire = ?, location = ?, remote = ?, careers = ?, company_type = ?, employee_count = COALESCE(?, employee_count), external_apply_url = ?, body_failure = ?, acquired_by = CASE acquired_by WHEN 'link' THEN 'link' ELSE ? END, checked_at = ? WHERE id = ? AND owner_user_id = ?").run(...values, existing.id, ownerUserId);
     return existing.id;
   }
   const id = randomUUID();

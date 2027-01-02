@@ -402,11 +402,14 @@ test('매일 밤 재확인: 오래 확인 안 한 노출 공고를 상세로 다
     const later = Date.now() + 7 * 60 * 60_000;
     db = openDatabase(s.path);
     try {
+      // 재확인은 직원 수를 받지 않으므로(null) 저장된 값을 지우지 않는다.
+      db.prepare("UPDATE postings SET employee_count = 58 WHERE source = 'saramin'").run();
       // 방금 갱신으로 확인한 공고는 아직 묻지 않는다.
       assert.equal(await recheckVisible(db, Date.now(), fetchOne), 0);
       // 3시간이 지나면 사람인은 조기 마감(마감일 지남), 잡코리아는 사라짐으로 확인한다.
       assert.equal(await recheckVisible(db, later, fetchOne), 2);
       assert.deepEqual(calls.sort(), ['jobkorea:1', 'saramin:2']);
+      assert.equal(db.prepare("SELECT employee_count FROM postings WHERE source = 'saramin'").get().employee_count, 58);
     } finally { db.close(); }
     const items = (await s.app.inject({ url: '/recommendations', headers: { cookie: a } })).json().items;
     const bySource = Object.fromEntries(items.map(i => [i.source, i]));
