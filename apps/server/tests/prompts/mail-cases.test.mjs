@@ -12,6 +12,7 @@ test('메일 해석 사례가 유효하고 제목이 본문에 그대로 있다'
     const { subject, senderDomain, ruleStatus, body } = c.mail;
     assert.ok(subject && senderDomain && ruleStatus && body, c.id);
     assert.ok(typeof c.expected.company === 'string', c.id);
+    if (c.expected.roleTitle !== null) assert.ok(!c.expected.roleTitle.includes(c.expected.company), `${c.id} 제목에 회사 이름이 들어감`);
     if (c.expected.roleTitle !== null) assert.ok(`${subject}\n${body}`.includes(c.expected.roleTitle), `${c.id} 제목이 메일에 적힌 그대로가 아님`);
   }
 });

@@ -20,6 +20,18 @@
       "expected": { "company": "사아자테크", "roleTitle": "[플랫폼개발팀] iOS 개발자 (경력 3년 이상)" }
     },
     {
+      "id": "bracket-company",
+      "tags": ["대괄호 회사 이름 빼기"],
+      "mail": { "subject": "입사 지원 완료 안내", "senderDomain": "saramin.co.kr", "ruleStatus": "지원 완료", "body": "입사지원이 완료되었습니다. 지원 공고: [파카타스튜디오] 백엔드 개발자 (경력 3년 이상) 지원일: 2027-01-02" },
+      "expected": { "company": "파카타스튜디오", "roleTitle": "백엔드 개발자 (경력 3년 이상)" }
+    },
+    {
+      "id": "title-in-subject",
+      "tags": ["메일 제목에만 직무"],
+      "mail": { "subject": "데이터 엔지니어 (신입) 지원 접수 안내", "senderDomain": "greetinghr.com", "ruleStatus": "지원 완료", "body": "하카타랩에 지원해 주셔서 감사합니다. 지원서가 접수되었으며 검토 후 연락드리겠습니다." },
+      "expected": { "company": "하카타랩", "roleTitle": "데이터 엔지니어 (신입)" }
+    },
+    {
       "id": "quoted-in-body",
       "tags": ["따옴표 안 제목", "결과 메일"],
       "mail": { "subject": "[차카소프트] 서류 전형 결과 안내", "senderDomain": "jobkorea.co.kr", "ruleStatus": "모호", "body": "차카소프트에 지원해 주신 '웹 프론트엔드 개발자 (React/TypeScript)' 포지션의 서류 전형 결과를 안내드립니다. 아쉽게도 이번에는 함께하기 어렵게 되었습니다." },
