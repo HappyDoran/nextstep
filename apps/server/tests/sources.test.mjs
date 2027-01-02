@@ -202,6 +202,10 @@ test('이미지 본문: 일시 실패(받기 실패·차단·이미지 아님·�
     assert.equal(await imageBodyText(urls(['ok']), 'https://example.com', long), ('React 실무 경험 3년 이상 '.repeat(8)).trim());
     // 뒤쪽 이미지가 일시 실패해도 앞에서 100자 이상 읽었으면 그 글을 쓴다.
     assert.equal(await imageBodyText(urls(['ok', 'network']), 'https://example.com', long), ('React 실무 경험 3년 이상 '.repeat(8)).trim());
+    // 공고당 2분이 지나 글자 인식을 못 한 이미지가 남으면 일시 실패다(못 읽음 표시 안 함).
+    const now = Date.now;
+    const slow = async () => { const later = now() + 121_000; Date.now = () => later; return '자격요건 React 3년'; };
+    try { await assert.rejects(imageBodyText(urls(['ok', 'ok']), 'https://example.com', slow), /image_unread/); } finally { Date.now = now; }
   } finally { globalThis.fetch = original; }
 });
 

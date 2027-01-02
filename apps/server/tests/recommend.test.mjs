@@ -434,8 +434,12 @@ test('공고 갱신: 이미 분석한 공고는 수집기가 건너뛰게 하고
     const a = await s.signup('a@example.com');
     const seen = [];
     const many = Array.from({ length: 45 }, (_, i) => posting('saramin', String(100 + i), `프론트엔드 ${i}`));
+    // 상한이 찬 뒤의 이미지 공고는 읽어도 조건을 못 뽑으므로(내 AI 없음) 글자 인식 자리를 쓰지 않는다.
+    many.push({ ...posting('saramin', '200', '이미지 공고', null), bodyFailure: 'body_image_only', bodyImages: ['https://img.example.com/200.png'] });
     const calls = [];
     const deps = fakeDeps(calls);
+    let imageReads = 0;
+    deps.imageText = async () => { imageReads++; return null; };
     const empty = async () => ({ postings: [], failures: [] });
     deps.collect = {
       saramin: async (_family, limit, _profile, skip) => { seen.push({ limit, skipKnown: skip('100'), skipNew: skip('999') }); return { postings: many.filter(p => !skip(p.sourceId)), failures: [] }; },
@@ -448,12 +452,14 @@ test('공고 갱신: 이미 분석한 공고는 수집기가 건너뛰게 하고
     };
     await run();
     assert.equal(calls.filter(c => c.startsWith('extract:')).length, 40);
+    assert.equal(imageReads, 0);
     assert.deepEqual(seen[0], { limit: 15, skipKnown: false, skipNew: false });
     // 두 번째 실행: 분석한 공고는 건너뛰고, 상한으로 못 뽑은 5건만 다시 받아 뽑는다.
     calls.length = 0;
     await run();
     assert.equal(seen[1].skipKnown, true);
     assert.equal(calls.filter(c => c.startsWith('extract:')).length, 5);
+    assert.equal(imageReads, 1);
   } finally { await s.done(); }
 });
 

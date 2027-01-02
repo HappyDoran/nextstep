@@ -46,8 +46,8 @@ export const defaultDeps: PipelineDeps = {
 // 본문이 이미지뿐인 공고는 저장할 때 한 번만 글자를 읽어 조건 추출에 쓴다(이미 분석한 공고는 수집기가 건너뛰어 다시 읽지 않음).
 // 공고의 body_failure는 그대로 body_image_only로 두고, 판정 근거에 '이미지에서 읽은 본문'을 남긴다.
 // 본문(이미지에서 읽은 글 포함)에서 채용 절차를 읽어 둔다. 못 읽으면 이전 값을 지우지 않는다.
-async function readBody(db: DatabaseSync, deps: PipelineDeps, userId: string, postingId: string, p: CollectedPosting, counts: Counts, force = false) {
-  const full = await withImageBody(db, deps, userId, postingId, p, counts, force);
+async function readBody(db: DatabaseSync, deps: PipelineDeps, userId: string, postingId: string, p: CollectedPosting, counts: Counts, ai: AiState, force = false) {
+  const full = await withImageBody(db, deps, userId, postingId, p, counts, ai, force);
   const process = parseProcess(full.processText, true) ?? parseProcess(full.body);
   if (process) db.prepare('UPDATE postings SET process = ? WHERE id = ? AND owner_user_id = ?').run(JSON.stringify(process), postingId, userId);
   return full;
@@ -59,10 +59,12 @@ async function readBody(db: DatabaseSync, deps: PipelineDeps, userId: string, po
 // 일시 실패(차단·받기 실패·tesseract 오류, imageText가 던짐)면 'retry'를 남겨 다음 갱신 한 번은 한도에 세지 않고 건너뛰고 그다음 갱신이 다시 읽는다.
 // 수집 순서가 늘 같아 계속 일시 실패하는 앞쪽 공고가 한도를 모두 차지하지 않게 하려는 것이다.
 // 링크로 직접 넣은 공고(force)는 사용자가 다시 읽기를 바란 것이라 표시를 무시한다.
+// 로컬 추출 상한이 찼고 내 AI로 보낼 경로도 없으면 읽어도 조건을 못 뽑아 다음 갱신이 또 읽으므로, 글자 인식 자리를 쓰지 않고 건너뛴다.
 const IMAGE_POSTING_LIMIT = 10;
 const RETRY_LATER = 'retry';
-async function withImageBody(db: DatabaseSync, deps: PipelineDeps, userId: string, postingId: string, p: CollectedPosting, counts: Counts, force: boolean): Promise<CollectedPosting> {
+async function withImageBody(db: DatabaseSync, deps: PipelineDeps, userId: string, postingId: string, p: CollectedPosting, counts: Counts, ai: AiState, force: boolean): Promise<CollectedPosting> {
   if (p.body || p.bodyFailure !== 'body_image_only' || !p.bodyImages?.length) return p;
+  if ((counts.localExtracts ?? 0) >= LOCAL_EXTRACT_LIMIT && !primaryProvider(db, userId, postingId, ai)) return p;
   const images = p.bodyImages.join('\n');
   const row = db.prepare('SELECT image_text_failed FROM postings WHERE id = ? AND owner_user_id = ?').get(postingId, userId) as { image_text_failed: string | null } | undefined;
   const mark = (value: string | null) => db.prepare('UPDATE postings SET image_text_failed = ? WHERE id = ? AND owner_user_id = ?').run(value, postingId, userId);
@@ -145,11 +147,18 @@ async function storeRequirements(db: DatabaseSync, deps: PipelineDeps, userId: s
   const need = send ? missingProviders(db, userId, postingId, ai.registeredProviders) : [];
   const input = postingTaskInput({ id: postingId, title: p.title, company: p.company, body: p.body });
   if (fresh && (isRemote(current?.provider) || !send)) { queuePosting(db, userId, postingId, input, need); return []; }
-  const primary = ai.settings.sendPostings ? ai.providers.find(provider => need.includes(provider)) : undefined;
+  const primary = primaryProvider(db, userId, postingId, ai);
   if (primary) return queuePosting(db, userId, postingId, input, need, { provider: primary, fallbackAt: new Date(Date.now() + (deps.waitMs ?? POSTING_WAIT_MS)).toISOString() });
   if (!fresh) await extractLocal(db, deps, userId, postingId, { title: p.title, company: p.company, body: p.body }, counts);
   queuePosting(db, userId, postingId, input, need);
   return [];
+}
+
+// 이 공고를 지금 보낼 내 AI 경로(Codex 우선). 없으면 undefined.
+function primaryProvider(db: DatabaseSync, userId: string, postingId: string, ai: AiState) {
+  if (!ai.registered || !ai.settings.sendPostings) return undefined;
+  const need = missingProviders(db, userId, postingId, ai.registeredProviders);
+  return ai.providers.find(provider => need.includes(provider));
 }
 
 async function extractLocal(db: DatabaseSync, deps: PipelineDeps, userId: string, postingId: string, p: { title: string; company: string; body: string }, counts: Counts) {
@@ -350,7 +359,7 @@ export function createHandler(db: DatabaseSync, deps: PipelineDeps = defaultDeps
       const fetched = await deps.fetchOne[link.source](link.id, true);
       if ('code' in fetched) return { status: '실패', errorCode: `fetch_${fetched.code}`, result: {} };
       const id = upsertPosting(db, fetched, 'link', job.userId);
-      waiting.push(...await storeRequirements(db, deps, job.userId, id, await readBody(db, deps, job.userId, id, fetched, counts, true), counts, ai));
+      waiting.push(...await storeRequirements(db, deps, job.userId, id, await readBody(db, deps, job.userId, id, fetched, counts, ai, true), counts, ai));
       await settleRemote(db, deps, job.userId, waiting, counts);
       await judgeFor(db, deps, job.userId, loadUserBasis(db, job.userId) ?? basis, [db.prepare('SELECT * FROM postings WHERE id = ? AND owner_user_id = ?').get(id, job.userId) as PostingRow], counts);
       return { status: counts.aiFailures ? '일부 실패' : '성공', result: { postingId: id, judged: counts.judged, aiFailures: counts.aiFailures, aiFailureCodes: counts.aiFailureCodes } };
@@ -396,7 +405,7 @@ export function createHandler(db: DatabaseSync, deps: PipelineDeps = defaultDeps
         if ((seen.get(key) ?? p.source) !== p.source) { counts.duplicates++; continue; }
         seen.set(key, p.source);
         const id = upsertPosting(db, p, 'auto', job.userId);
-        waiting.push(...await storeRequirements(db, deps, job.userId, id, await readBody(db, deps, job.userId, id, p, counts), counts, ai));
+        waiting.push(...await storeRequirements(db, deps, job.userId, id, await readBody(db, deps, job.userId, id, p, counts, ai), counts, ai));
         counts.collected++;
       }
       progress(index + 1);
