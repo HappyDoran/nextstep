@@ -1,7 +1,7 @@
 // jobkorea 공개 페이지 해석. 수집 정책(모드)은 호출하는 쪽이 확인한다.
 import type { JobFamily, Profile } from '@nextstep/contracts';
 import type { CollectedPosting, CollectFailure } from './types.js';
-import { htmlText, kstDeadline, politeGet } from './http.js';
+import { htmlText, imageUrls, kstDeadline, politeGet } from './http.js';
 import { careerOk, regionOk, searchWords } from './filter.js';
 export const ORIGIN = 'https://www.jobkorea.co.kr';
 // 사람 속도의 소량 요청: 직무당 목록 1회·상세 3건.
@@ -120,6 +120,7 @@ export async function fetchJobkorea(id: string): Promise<CollectedPosting | Coll
     location: p.location, remote: null, careers: p.careers.map(c => ({ ...c, type: c.type === 'NEWBIE' || c.type === 'EXPERIENCED' ? c.type : 'ANY' })),
     companyType: p.companyType, employeeCount: p.employeeCount, externalApplyUrl: p.externalApplyUrl,
     body: 'text' in body ? body.text : null, bodyFailure: 'code' in body ? body.code : null,
+    ...('code' in body && body.code === 'body_image_only' && 'text' in raw ? { bodyImages: imageUrls(raw.text) } : {}),
   };
 }
 

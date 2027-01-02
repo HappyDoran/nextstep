@@ -44,6 +44,24 @@ export function kstDeadline(value: string | null | undefined): string | null {
   return Number.isNaN(Date.parse(iso)) ? null : iso;
 }
 
+// 본문이 이미지뿐인 공고(2027-01-02 사용자 요청): 본문 HTML의 https 이미지 주소. 글자 인식 시간을 묶으려고 앞 6장까지만 쓴다.
+export const MAX_BODY_IMAGES = 6;
+export function imageUrls(html: string): string[] {
+  const urls = [...html.matchAll(/<img\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']/gi)].map(m => m[1]!.replace(/&amp;/g, '&').trim());
+  return [...new Set(urls.filter(u => u.startsWith('https://')))].slice(0, MAX_BODY_IMAGES);
+}
+
+// 이미지 한 장을 사람 속도로 받는다. 이미지가 아니거나 10MB를 넘으면 버린다.
+export async function politeGetImage(url: string, referer: string): Promise<Uint8Array | null> {
+  await new Promise(resolve => setTimeout(resolve, REQUEST_DELAY_MS));
+  try {
+    const res = await fetch(url, { headers: { 'user-agent': USER_AGENT, accept: 'image/*', referer }, redirect: 'follow', signal: AbortSignal.timeout(20_000) });
+    if (!res.ok || !(res.headers.get('content-type') ?? '').startsWith('image/') || Number(res.headers.get('content-length') ?? 0) > 10 * 1024 * 1024) return null;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    return bytes.length <= 10 * 1024 * 1024 ? bytes : null;
+  } catch { return null; }
+}
+
 export function htmlText(html: string): { text: string } | { code: BodyFailure } {
   const text = html
     .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ')

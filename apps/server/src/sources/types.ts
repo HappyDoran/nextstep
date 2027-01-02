@@ -18,6 +18,8 @@ export type CollectedPosting = {
   externalApplyUrl: string | null;
   body: string | null;
   bodyFailure: string | null;
+  // 본문이 이미지뿐일 때 그 이미지 주소(저장할 공고만 글자 인식, 판정용으로만 쓰고 저장하지 않음).
+  bodyImages?: string[];
 };
 export type CollectFailure = { source: SourceId; id?: string; code: string };
 // 점핏처럼 개발 직무만 다루는 출처가 받는 직무(기획서 3절).

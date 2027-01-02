@@ -510,3 +510,29 @@ test('목록 보기용 요구 연차: 신입·무관이 있으면 0, 경력직�
   assert.equal(requiredYears([{ type: 'EXPERIENCED', fromYears: 5 }, { type: 'EXPERIENCED', fromYears: 2 }]), 2);
   assert.equal(requiredYears([{ type: 'EXPERIENCED', fromYears: null }]), null);
 });
+
+test('본문이 이미지뿐인 공고는 저장할 때 글자를 읽어 조건을 뽑고, 판정 근거에 이미지에서 읽은 본문이라고 남긴다', async () => {
+  const s = await setup();
+  try {
+    const a = await s.signup('a@example.com');
+    await s.app.inject({ method: 'POST', url: '/postings/refresh', headers: { cookie: a } });
+    const calls = [];
+    const deps = fakeDeps(calls);
+    const images = [];
+    deps.collect.jobkorea = async () => ({ postings: [{ ...posting('jobkorea', '7', '이미지 공고', null), bodyFailure: 'body_image_only', bodyImages: ['https://img.example.com/1.png'] }, { ...posting('jobkorea', '8', '못 읽은 이미지 공고', null), bodyFailure: 'body_image_only', bodyImages: ['https://img.example.com/2.png'] }], failures: [] });
+    deps.imageText = async (urls, referer) => { images.push([urls, referer]); return urls[0].endsWith('1.png') ? '자격 요건\nReact 실무 3년 이상' : null; };
+    const extracted = [];
+    const extract = deps.extract;
+    deps.extract = async p => { extracted.push(p); return extract(p); };
+    const db = openDatabase(s.path);
+    try { await runNext(db, createHandler(db, deps)); } finally { db.close(); }
+    assert.deepEqual(images.map(([u, r]) => [u[0], r]), [['https://img.example.com/1.png', 'https://example.com/jobkorea/7'], ['https://img.example.com/2.png', 'https://example.com/jobkorea/8']]);
+    assert.equal(extracted.find(p => p.title === '이미지 공고').body, '자격 요건\nReact 실무 3년 이상');
+    const items = (await s.app.inject({ url: '/recommendations', headers: { cookie: a } })).json().items;
+    assert.ok(items.find(i => i.title === '이미지 공고').unknown.includes('본문은 이미지에서 읽은 글(잘못 읽었을 수 있음)'));
+    // 읽지 못하면 지금처럼 본문이 이미지라 미확인이다.
+    const unread = items.find(i => i.title === '못 읽은 이미지 공고');
+    assert.equal(unread.classification, '미확인');
+    assert.match(unread.reason, /본문이 이미지/);
+  } finally { await s.done(); }
+});

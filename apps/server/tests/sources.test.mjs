@@ -134,3 +134,15 @@ test('검색어: 직무 기본어 → 선호 기술(없으면 프로필 기술 �
   assert.equal(postingKey('(주)휴넷', '[휴넷] IOS 앱 개발자 [정규직/경력]'), postingKey('휴넷', 'iOS 앱개발자'));
   assert.notEqual(postingKey('휴넷', '백엔드 개발자 (신입)'), postingKey('휴넷', '백엔드 개발자 (경력)'));
 });
+
+test('이미지 본문: https 이미지 주소만 앞 6장까지 모으고, 글자 인식 잡음 줄(글자 6자 미만)은 뺀다', async () => {
+  const { imageUrls } = await import('../dist/sources/http.js');
+  const { cleanOcrText } = await import('../dist/documents/ocr.js');
+  const html = `<img src="https://a.example.com/1.png?x=1&amp;y=2"><IMG alt="" src='https://a.example.com/2.jpg'><img src="http://a.example.com/3.png"><img src="https://a.example.com/1.png?x=1&amp;y=2">`
+    + Array.from({ length: 8 }, (_, i) => `<img src="https://b.example.com/${i}.png">`).join('');
+  const urls = imageUrls(html);
+  assert.deepEqual(urls.slice(0, 2), ['https://a.example.com/1.png?x=1&y=2', 'https://a.example.com/2.jpg']);
+  assert.equal(urls.length, 6);
+  assert.equal(urls.some(u => u.startsWith('http:')), false);
+  assert.equal(cleanOcrText('ㆍ React 실무 3년 이상\n=|\nm\n오\n우리는 이렇게 일해요'), 'ㆍ React 실무 3년 이상\n우리는 이렇게 일해요');
+});

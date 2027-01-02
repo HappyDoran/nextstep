@@ -2,7 +2,7 @@
 // OpenAPI 승인 전까지의 1차 수집 경로다(2026-11-10 사용자 결정).
 import type { JobFamily, Profile } from '@nextstep/contracts';
 import type { Career, CollectedPosting, CollectFailure } from './types.js';
-import { htmlText, politeGet } from './http.js';
+import { htmlText, imageUrls, politeGet } from './http.js';
 import { careerOk, regionOk, searchWords } from './filter.js';
 
 export const ORIGIN = 'https://www.saramin.co.kr';
@@ -68,7 +68,8 @@ export async function fetchSaramin(id: string): Promise<CollectedPosting | Colle
   if ('code' in p) return { source: 'saramin', id, code: p.code };
   const raw = await politeGet(`${ORIGIN}/zf_user/jobs/relay/view-detail?rec_idx=${id}&rec_seq=0`, { referer: p.url });
   const body = 'text' in raw ? htmlText(raw.text) : raw;
-  return { ...p, body: 'text' in body ? body.text : null, bodyFailure: 'code' in body ? body.code : null };
+  return { ...p, body: 'text' in body ? body.text : null, bodyFailure: 'code' in body ? body.code : null,
+    ...('code' in body && body.code === 'body_image_only' && 'text' in raw ? { bodyImages: imageUrls(raw.text) } : {}) };
 }
 
 // 이미 분석해 둔 공고(skip)는 상세를 다시 받지 않고 세지도 않아 새 공고로 자리를 채운다(사용자 요청 2026-11-27, 마감은 0시 재확인이 본다).

@@ -144,6 +144,8 @@ export function classify(evaluatedAt: string, seeker: Seeker, c: Candidate, p: P
   }
 
   if (!p.required) out('unsure', p.bodyNote ?? '본문 조건 미확인');
+  // 조건을 뽑았어도 본문 출처에 주의할 점(이미지에서 읽은 글)이 있으면 근거에 남긴다. 판정은 바꾸지 않는다.
+  else if (p.bodyNote) out('note', p.bodyNote);
   const practical = c.careers.flatMap(r => r.stack);
   // 직무 이름은 경험 비교에 넣지 않는다('앱 개발'이 '하이브리드 앱 개발'과 맞아 버림). 직무 경력은 career 조건에서만 본다.
   const known = [...c.skills, ...practical, ...c.experiences, ...c.careers.filter(r => r.months > 0).flatMap(r => CORE[family(r.family)] ?? [])];

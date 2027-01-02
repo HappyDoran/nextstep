@@ -17,6 +17,7 @@ import { aiState, candidateFor, docsKey, isRemote, missingProviders, POSTING_WAI
 import { postingModel } from '../ai/llm.js';
 import { seoulParts } from '../schedule.js';
 import { collectTraining } from './training.js';
+import { imageBodyText } from '../sources/image-body.js';
 
 type Collected = { postings: CollectedPosting[]; failures: CollectFailure[] };
 export type PipelineDeps = {
@@ -25,6 +26,8 @@ export type PipelineDeps = {
   // hints: Codex·Claude가 비슷한 공고를 분석한 결과 요약(로컬 모델 참고용, 없으면 빈 문자열).
   extract: (posting: { title: string; company: string; body: string }, hints?: string) => Promise<Requirements>;
   candidate: (text: string) => Promise<Candidate>;
+  // 본문이 이미지뿐인 공고의 글자 인식(없으면 null).
+  imageText: (urls: string[], referer: string) => Promise<string | null>;
   // 내 AI 결과를 기다리는 최대 시간(테스트는 짧게).
   waitMs?: number;
 };
@@ -34,7 +37,16 @@ export const defaultDeps: PipelineDeps = {
   fetchOne: { saramin: fetchSaramin, jobkorea: fetchJobkorea, wanted: fetchWanted, jumpit: fetchJumpit },
   extract: extractRequirements,
   candidate: extractCandidate,
+  imageText: imageBodyText,
 };
+
+// 본문이 이미지뿐인 공고는 저장할 때 한 번만 글자를 읽어 조건 추출에 쓴다(이미 분석한 공고는 수집기가 건너뛰어 다시 읽지 않음).
+// 공고의 body_failure는 그대로 body_image_only로 두고, 판정 근거에 '이미지에서 읽은 본문'을 남긴다.
+async function withImageBody(p: CollectedPosting, deps: PipelineDeps): Promise<CollectedPosting> {
+  if (p.body || p.bodyFailure !== 'body_image_only' || !p.bodyImages?.length) return p;
+  const body = await deps.imageText(p.bodyImages, p.url).catch(() => null);
+  return body ? { ...p, body } : p;
+}
 
 // 실행당 요청·판정 상한(출처 부담·요금 제한).
 // 직무·출처마다 새 공고를 이만큼(사용자 결정 2026-11-26: 15건부터). 이미 분석한 공고는 세지 않는다.
@@ -73,6 +85,8 @@ export function parsePostingLink(raw: string): { source: SourceId; id: string } 
 const SAME_POSTING: Partial<Record<SourceId, SourceId>> = { saramin: 'jumpit', jumpit: 'saramin' };
 
 // 본문을 못 읽은 이유(출처 코드) → 화면 문구.
+// 이미지 본문을 글자 인식으로 읽어 조건을 뽑은 공고(잘못 읽었을 수 있어 근거에 남긴다).
+const IMAGE_BODY_NOTE = '본문은 이미지에서 읽은 글(잘못 읽었을 수 있음)';
 const BODY_FAILURES: Record<string, string> = { closed: '마감된 공고', body_image_only: '본문이 이미지', body_missing: '본문 없음' };
 type PostingRow = { id: string; source: SourceId; title: string; company: string; deadline: string | null; always_hire: number; location: string | null; remote: number | null; careers: string; company_type: string | null; employee_count: number | null; requirements: string | null; body_failure: string | null; closed_at: string | null; acquired_by: 'auto' | 'link'; owner_user_id: string };
 
@@ -182,7 +196,7 @@ function postingInput(row: PostingRow): PostingInput {
     // 사용자가 마감을 확인했으면 그 시각을 마감으로 본다(규칙이 마감으로 제외).
     title: row.title, deadline: row.closed_at ?? row.deadline, alwaysHire: !row.closed_at && row.always_hire === 1, companyType: row.company_type,
     salary: req?.salary ?? null,
-    bodyNote: req ? null : `본문 조건 미확인(${BODY_FAILURES[row.body_failure ?? ''] ?? '본문을 읽지 못함'})`,
+    bodyNote: req ? (row.body_failure === 'body_image_only' ? IMAGE_BODY_NOTE : null) : `본문 조건 미확인(${BODY_FAILURES[row.body_failure ?? ''] ?? '본문을 읽지 못함'})`,
   };
 }
 
@@ -311,7 +325,7 @@ export function createHandler(db: DatabaseSync, deps: PipelineDeps = defaultDeps
       const fetched = await deps.fetchOne[link.source](link.id);
       if ('code' in fetched) return { status: '실패', errorCode: `fetch_${fetched.code}`, result: {} };
       const id = upsertPosting(db, fetched, 'link', job.userId);
-      waiting.push(...await storeRequirements(db, deps, job.userId, id, fetched, counts, ai));
+      waiting.push(...await storeRequirements(db, deps, job.userId, id, await withImageBody(fetched, deps), counts, ai));
       await settleRemote(db, deps, job.userId, waiting, counts);
       await judgeFor(db, deps, job.userId, loadUserBasis(db, job.userId) ?? basis, [db.prepare('SELECT * FROM postings WHERE id = ? AND owner_user_id = ?').get(id, job.userId) as PostingRow], counts);
       return { status: counts.aiFailures ? '일부 실패' : '성공', result: { postingId: id, judged: counts.judged, aiFailures: counts.aiFailures, aiFailureCodes: counts.aiFailureCodes } };
@@ -357,7 +371,7 @@ export function createHandler(db: DatabaseSync, deps: PipelineDeps = defaultDeps
         if ((seen.get(key) ?? p.source) !== p.source) { counts.duplicates++; continue; }
         seen.set(key, p.source);
         const id = upsertPosting(db, p, 'auto', job.userId);
-        waiting.push(...await storeRequirements(db, deps, job.userId, id, p, counts, ai));
+        waiting.push(...await storeRequirements(db, deps, job.userId, id, await withImageBody(p, deps), counts, ai));
         counts.collected++;
       }
       progress(index + 1);
