@@ -739,6 +739,15 @@ test('링크 없는 메일: 메일이 온 플랫폼의 같은 회사·같은 제
       xPost.run('x3', 'x3', userId, 'https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=93', '백엔드 엔지니어 (신입)');
       assert.equal(xMail(3, '백엔드 엔지니어 (경력)'), 'review');
       assert.equal(db.prepare("SELECT count(*) n FROM applications WHERE company = '엑스랩'").get().n, 0);
+      // 해석이 [팀명]만 빠뜨리고 괄호는 남겨도 [팀명]만 뗀 공고 제목이 같으면 그 공고에 연결한다.
+      xPost.run('x4', 'x4', userId, 'https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=94', '[A팀] 백엔드 엔지니어 (경력)');
+      assert.equal(xMail(4, '백엔드 엔지니어 (경력)'), 'created');
+      assert.equal(db.prepare("SELECT posting_url FROM applications WHERE company = '엑스랩'").get().posting_url, 'https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=94');
+      // 괄호가 없는 공고는 '괄호만 다른 공고'가 아니라 확인 요청 사유가 되지 않는다.
+      db.prepare("DELETE FROM applications WHERE company = '엑스랩'").run();
+      db.prepare("DELETE FROM postings WHERE id IN ('x3', 'x4')").run();
+      xPost.run('x5', 'x5', userId, 'https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=95', '백엔드 엔지니어');
+      assert.equal(xMail(5, '백엔드 엔지니어 (경력)'), 'created');
     } finally { db.close(); }
   } finally { await s.done(); }
 });
