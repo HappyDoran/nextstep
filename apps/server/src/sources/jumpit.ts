@@ -14,7 +14,7 @@ type ListItem = { id?: number; newcomer?: boolean; minCareer?: number; maxCareer
 type Detail = {
   id?: number; title?: string; companyName?: string; newcomer?: boolean; minCareer?: number; maxCareer?: number;
   closedAt?: string | null; alwaysOpen?: boolean; location?: string | null;
-  responsibility?: string; qualifications?: string; preferredRequirements?: string;
+  responsibility?: string; qualifications?: string; preferredRequirements?: string; recruitProcess?: string | null;
 };
 
 export function careersOf(p: { newcomer?: boolean; minCareer?: number; maxCareer?: number }): Career[] {
@@ -43,6 +43,7 @@ export function parseDetail(id: string, json: string): Omit<CollectedPosting, 'b
     // 점핏 상세는 기업 유형·직원 수를 주지 않아 미확인으로 둔다.
     companyType: null, employeeCount: null, externalApplyUrl: null,
     body: body || null,
+    processText: d.recruitProcess ?? null,
   };
 }
 

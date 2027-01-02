@@ -12,7 +12,7 @@ import { norm } from './classify.js';
 
 type Row = {
   posting_id: string; source: string; acquired_by: string; url: string; external_apply_url: string | null; title: string; company: string;
-  deadline: string | null; always_hire: number; company_type: string | null; employee_count: number | null; checked_at: string;
+  deadline: string | null; always_hire: number; company_type: string | null; employee_count: number | null; process: string | null; checked_at: string;
   classification: string; judgement: string; hidden: number; feedback: string | null; feedback_reason: string | null; restored: number; confirmed: number; evaluated_at: string;
   location: string | null; remote: number | null; careers: string; requirements: string | null; closed_at: string | null; first_seen_at: string | null;
 };
@@ -145,7 +145,7 @@ export function registerRecommendations(app: FastifyInstance, db: DatabaseSync) 
     const user = requireUser(db, request, reply);
     if (!user) return reply;
     const now = new Date().toISOString();
-    const rows = db.prepare(`SELECT r.posting_id, p.source, p.acquired_by, p.url, p.external_apply_url, p.title, p.company, p.deadline, p.always_hire, p.company_type, p.employee_count, p.checked_at, p.location, p.remote, p.careers, p.requirements, p.closed_at, p.first_seen_at,
+    const rows = db.prepare(`SELECT r.posting_id, p.source, p.acquired_by, p.url, p.external_apply_url, p.title, p.company, p.deadline, p.always_hire, p.company_type, p.employee_count, p.process, p.checked_at, p.location, p.remote, p.careers, p.requirements, p.closed_at, p.first_seen_at,
         r.classification, r.judgement, r.hidden, r.feedback, r.feedback_reason, r.restored, r.confirmed, r.evaluated_at
       FROM recommendations r JOIN postings p ON p.id = r.posting_id
       WHERE r.user_id = ? AND p.owner_user_id = ?
@@ -165,7 +165,7 @@ export function registerRecommendations(app: FastifyInstance, db: DatabaseSync) 
       return recommendationSchema.parse({
         postingId: row.posting_id, source: row.source, linkOnly: row.acquired_by === 'link', url: row.url, externalApplyUrl: row.external_apply_url,
         title: row.title, company: row.company, deadline: row.deadline, alwaysHire: row.always_hire === 1, postingStatus: postingStatus(row, now), closedAt: row.closed_at,
-        companyType: row.company_type, employeeCount: row.employee_count, checkedAt: row.checked_at,
+        companyType: row.company_type, employeeCount: row.employee_count, process: row.process ? JSON.parse(row.process) : null, checkedAt: row.checked_at,
         classification: row.classification, met: j.met, unmet: j.unmet, unknown: j.unknown, reason: j.reason, hidden: row.hidden === 1, feedback: row.feedback, feedbackReason: row.feedback_reason, restored: row.restored === 1, confirmed: row.confirmed === 1, evaluatedAt: row.evaluated_at,
         boost: pref.boost, signals: pref.signals, firstSeenAt: row.first_seen_at,
         applied: past.applied.get(companyKey(row.company)) ?? null,

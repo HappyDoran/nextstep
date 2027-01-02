@@ -18,6 +18,7 @@ import { postingModel } from '../ai/llm.js';
 import { seoulParts } from '../schedule.js';
 import { collectTraining } from './training.js';
 import { imageBodyText } from '../sources/image-body.js';
+import { parseProcess } from '../sources/process.js';
 
 type Collected = { postings: CollectedPosting[]; failures: CollectFailure[] };
 export type PipelineDeps = {
@@ -42,6 +43,14 @@ export const defaultDeps: PipelineDeps = {
 
 // 본문이 이미지뿐인 공고는 저장할 때 한 번만 글자를 읽어 조건 추출에 쓴다(이미 분석한 공고는 수집기가 건너뛰어 다시 읽지 않음).
 // 공고의 body_failure는 그대로 body_image_only로 두고, 판정 근거에 '이미지에서 읽은 본문'을 남긴다.
+// 본문(이미지에서 읽은 글 포함)에서 채용 절차를 읽어 둔다. 못 읽으면 이전 값을 지우지 않는다.
+async function readBody(db: DatabaseSync, deps: PipelineDeps, userId: string, postingId: string, p: CollectedPosting) {
+  const full = await withImageBody(p, deps);
+  const process = parseProcess(full.processText, true) ?? parseProcess(full.body);
+  if (process) db.prepare('UPDATE postings SET process = ? WHERE id = ? AND owner_user_id = ?').run(JSON.stringify(process), postingId, userId);
+  return full;
+}
+
 async function withImageBody(p: CollectedPosting, deps: PipelineDeps): Promise<CollectedPosting> {
   if (p.body || p.bodyFailure !== 'body_image_only' || !p.bodyImages?.length) return p;
   const body = await deps.imageText(p.bodyImages, p.url).catch(() => null);
@@ -325,7 +334,7 @@ export function createHandler(db: DatabaseSync, deps: PipelineDeps = defaultDeps
       const fetched = await deps.fetchOne[link.source](link.id);
       if ('code' in fetched) return { status: '실패', errorCode: `fetch_${fetched.code}`, result: {} };
       const id = upsertPosting(db, fetched, 'link', job.userId);
-      waiting.push(...await storeRequirements(db, deps, job.userId, id, await withImageBody(fetched, deps), counts, ai));
+      waiting.push(...await storeRequirements(db, deps, job.userId, id, await readBody(db, deps, job.userId, id, fetched), counts, ai));
       await settleRemote(db, deps, job.userId, waiting, counts);
       await judgeFor(db, deps, job.userId, loadUserBasis(db, job.userId) ?? basis, [db.prepare('SELECT * FROM postings WHERE id = ? AND owner_user_id = ?').get(id, job.userId) as PostingRow], counts);
       return { status: counts.aiFailures ? '일부 실패' : '성공', result: { postingId: id, judged: counts.judged, aiFailures: counts.aiFailures, aiFailureCodes: counts.aiFailureCodes } };
@@ -371,7 +380,7 @@ export function createHandler(db: DatabaseSync, deps: PipelineDeps = defaultDeps
         if ((seen.get(key) ?? p.source) !== p.source) { counts.duplicates++; continue; }
         seen.set(key, p.source);
         const id = upsertPosting(db, p, 'auto', job.userId);
-        waiting.push(...await storeRequirements(db, deps, job.userId, id, await withImageBody(p, deps), counts, ai));
+        waiting.push(...await storeRequirements(db, deps, job.userId, id, await readBody(db, deps, job.userId, id, p), counts, ai));
         counts.collected++;
       }
       progress(index + 1);

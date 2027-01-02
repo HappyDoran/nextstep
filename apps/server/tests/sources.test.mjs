@@ -146,3 +146,19 @@ test('이미지 본문: https 이미지 주소만 앞 6장까지 모으고, 글�
   assert.equal(urls.some(u => u.startsWith('http:')), false);
   assert.equal(cleanOcrText('ㆍ React 실무 3년 이상\n=|\nm\n오\n우리는 이렇게 일해요'), 'ㆍ React 실무 3년 이상\n우리는 이렇게 일해요');
 });
+
+test('채용 절차: 제목 뒤 화살표 줄을 단계로 읽고, 절차가 아닌 화살표·제목 없는 줄은 읽지 않는다', async () => {
+  const { parseProcess } = await import('../dist/sources/process.js');
+  assert.deepEqual(parseProcess('[전형절차]\r\n 전형절차 : 서류전형 → 1차면접 → 인적성검사 → 2차면접 → 최종합격\r\n\r\n• 필요 시 레퍼런스 체크'), ['서류전형', '1차면접', '인적성검사', '2차면접', '최종합격']);
+  // 사람인 본문은 공백이 한 칸으로 합쳐져 들어온다.
+  assert.deepEqual(parseProcess('경조 휴가 지원 채용절차 ・지원서 제출 → 인터뷰 전형 → 처우 협의 → 최종합격 ・모든 입사자는 90일의 수습 기간'), ['지원서 제출', '인터뷰 전형', '처우 협의', '최종합격']);
+  assert.deepEqual(parseProcess('Hiring Process\n서류 전형 > 과제 전형 > 기술 면접 > 컬처핏 면접 > 최종 합격\n\n[참고]'), ['서류 전형', '과제 전형', '기술 면접', '컬처핏 면접', '최종 합격']);
+  assert.equal(parseProcess('React → Next.js 전환 경험이 있으신 분 → 우대'), null);
+  assert.equal(parseProcess('채용 전형 결과는 합격 여부와 관계없이 7일 이내 안내합니다.'), null);
+  assert.equal(parseProcess(null), null);
+  // 실제 형식(2027-01-02): 제목이 두 번, 마지막 단계 뒤 이모지 안내, 절차 전용 칸의 '-' 구분.
+  assert.deepEqual(parseProcess('전형방법 및 제출서류 전형절차 서류전형 → 1차면접 → 2차면접(필요시) → 최종합격 ※ 일정 조율'), ['서류전형', '1차면접', '2차면접(필요시)', '최종합격']);
+  assert.deepEqual(parseProcess('채용 절차 서류전형 → 1차면접 → 2차면접 → 최종합격 🛎️ 유의사항 허위 기재 시'), ['서류전형', '1차면접', '2차면접', '최종합격']);
+  assert.deepEqual(parseProcess('서류전형 - 실무면접 - 인성검사 - 임원면접 -채용검진 - 최종합격\r\n• 근무지역 : 서울', true), ['서류전형', '실무면접', '인성검사', '임원면접', '채용검진', '최종합격']);
+  assert.equal(parseProcess('서류 통과자에 한해 개별 연락 후 대면 면접', true), null);
+});

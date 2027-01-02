@@ -536,3 +536,20 @@ test('본문이 이미지뿐인 공고는 저장할 때 글자를 읽어 조건�
     assert.match(unread.reason, /본문이 이미지/);
   } finally { await s.done(); }
 });
+
+test('채용 절차: 본문(또는 절차 전용 칸)에서 읽은 단계를 저장해 추천 응답에 주고, 없으면 null이다', async () => {
+  const s = await setup();
+  try {
+    const a = await s.signup('a@example.com');
+    await s.app.inject({ method: 'POST', url: '/postings/refresh', headers: { cookie: a } });
+    const deps = fakeDeps([]);
+    deps.collect.jobkorea = async () => ({ postings: [posting('jobkorea', '21', '절차 공고', '필수: React 3년\n[전형절차]\n서류전형 → 1차면접 → 최종합격'), { ...posting('jobkorea', '22', '절차 칸 공고'), processText: '서류 - 과제 - 면접' }, posting('jobkorea', '23', '절차 없는 공고')], failures: [] });
+    const db = openDatabase(s.path);
+    try { await runNext(db, createHandler(db, deps)); } finally { db.close(); }
+    const items = (await s.app.inject({ url: '/recommendations', headers: { cookie: a } })).json().items;
+    const by = t => items.find(i => i.title === t).process;
+    assert.deepEqual(by('절차 공고'), ['서류전형', '1차면접', '최종합격']);
+    assert.deepEqual(by('절차 칸 공고'), ['서류', '과제', '면접']);
+    assert.equal(by('절차 없는 공고'), null);
+  } finally { await s.done(); }
+});

@@ -149,6 +149,8 @@ export const recommendationSchema = z.object({
   closedAt: z.string().nullable().default(null),
   companyType: z.string().nullable(),
   employeeCount: z.number().nullable(),
+  // 본문에서 읽은 채용 절차 단계(예: 서류 → 1차 면접 → 최종합격). 못 읽으면 null.
+  process: z.array(z.string()).nullable().default(null),
   checkedAt: z.string(),
   classification: recommendationClassSchema,
   met: z.array(z.string()),

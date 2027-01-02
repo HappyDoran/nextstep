@@ -264,7 +264,7 @@ function Detail({ item, me, listKey, onClose }: { item: Recommendation; me: Me; 
   const apps = useApplications(me, { refetchOnWindowFocus: false });
   const saved = track.isSuccess || Boolean(apps.data?.some(a => a.postingUrl === item.url));
   const deadline = item.closedAt ? `마감 확인 ${formatWhen(item.closedAt, 'absolute')}` : item.alwaysHire ? '상시채용' : item.deadline ? formatWhen(item.deadline, 'absolute') : '마감 미확인';
-  const size = item.companyType || item.employeeCount ? [item.companyType, item.employeeCount ? `${item.employeeCount}명` : null].filter(Boolean).join(' · ') : '기업 유형·규모 미확인';
+  const size = item.companyType || item.employeeCount ? [item.companyType, item.employeeCount ? `${item.employeeCount.toLocaleString('ko-KR')}명` : null].filter(Boolean).join(' · ') : '기업 유형·규모 미확인';
   const reasonTone = classTag[item.classification];
   const section = (title: string, mark: string, tone: string, values: string[]) => <section>
     <h3 className="mb-2 text-body-sm font-extrabold">{title} <span className="text-muted-foreground tabular-nums">{values.length}</span></h3>
@@ -286,6 +286,7 @@ function Detail({ item, me, listKey, onClose }: { item: Recommendation; me: Me; 
     <dl className="grid grid-cols-2 overflow-hidden rounded-surface border border-border text-body-sm md:grid-cols-4">
       {[['마감', deadline], ['모집 상태', item.postingStatus], ['기업 규모', size], ['마지막 확인', when(item.checkedAt)]].map(([k, v]) => <div key={k} className="border-border px-4 py-3 [&:not(:first-child)]:border-l"><dt className="text-caption text-muted-foreground">{k}</dt><dd className="mt-0.5 font-bold">{v}</dd></div>)}
     </dl>
+    <div className="rounded-surface border border-border px-4 py-3 text-body-sm"><p className="text-caption text-muted-foreground">채용 절차</p><p className="mt-0.5 font-bold">{item.process ? item.process.join(' → ') : '공고에 적힌 절차를 찾지 못했어요'}</p></div>
     <div className={`rounded-surface px-4 py-3.5 ${reasonTone}`}><p className="text-caption font-bold">{item.classification}으로 본 이유</p><p className="text-body-sm font-semibold text-foreground">{item.reason}</p></div>
     {section('맞는 점', '✓', 'text-class-basic', item.met)}
     {section('불충족', '✕', 'text-class-exclude', item.unmet)}
