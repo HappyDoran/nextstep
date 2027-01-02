@@ -145,6 +145,8 @@ test('이미지 본문: https 이미지 주소만 앞 6장까지 모으고, 글�
   assert.equal(urls.length, 6);
   assert.equal(urls.some(u => u.startsWith('http:')), false);
   assert.equal(cleanOcrText('ㆍ React 실무 3년 이상\n=|\nm\n오\n우리는 이렇게 일해요'), 'ㆍ React 실무 3년 이상\n우리는 이렇게 일해요');
+  // 조건 절 제목 줄(오인식 포함)과 글머리표 짧은 조건 줄은 남기고, 장식 잡음은 뺀다.
+  assert.equal(cleanOcrText('자격요건\n* Figma\n[우데사항]\n우대 사항\n- Go\nSS ==\n~ ㅡ =\n| |l |\n@ 으 ~ ㆍ'), '자격요건\n* Figma\n[우데사항]\n우대 사항\n- Go');
 });
 
 test('채용 절차: 제목 뒤 화살표 줄을 단계로 읽고, 절차가 아닌 화살표·제목 없는 줄은 읽지 않는다', async () => {

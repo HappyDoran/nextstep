@@ -22,9 +22,15 @@ export async function ocrImage(image: Uint8Array, timeoutMs: number): Promise<st
   }
 }
 
-// 그림·장식에서 나온 잡음 줄을 뺀다: 한글·영문·숫자가 6자 미만인 줄은 버린다.
-// ponytail: 글자 수 기준 하나뿐이다. 짧은 조건 줄('경력 3년')도 빠질 수 있어, 실제로 빠지는 조건이 보이면 기준을 낮추거나 사전 단어로 바꾼다.
-export const cleanOcrText = (text: string) => text.split('\n').map(l => l.trim()).filter(l => l.replace(/[^가-힣A-Za-z0-9]/g, '').length >= 6).join('\n');
+// 그림·장식에서 나온 잡음 줄을 뺀다: 한글·영문·숫자가 6자 미만인 줄은 버리되 둘은 남긴다.
+// ① 조건 절 제목 줄('자격요건'·'[우대사항]'·'우대 사항'·오인식 '우데사항'): 지우면 우대 조건이 앞 절(필수)로 붙는다(글자 인식 평가 2027-01-02).
+// ② 글머리표로 시작하는 짧은 조건 줄('* Figma'·'- Go').
+// ponytail: 제목 단어 목록·글머리표 기준이다. 남는 잡음이나 빠지는 조건이 보이면 단어를 더한다.
+const SECTION = /자격|요건|우[대데]|필수|업무|근무|조건|사항/;
+export const cleanOcrText = (text: string) => text.split('\n').map(l => l.trim()).filter(l => {
+  const n = l.replace(/[^가-힣A-Za-z0-9]/g, '').length;
+  return n >= 6 || (n >= 2 && (SECTION.test(l) || /^[-*•ㆍ·]\s/.test(l)));
+}).join('\n');
 
 export async function ocrPdfPages(pdf: Uint8Array, pages: number[], timeoutMs: number): Promise<Map<number, string> | null> {
   if (!pages.length) return new Map();
