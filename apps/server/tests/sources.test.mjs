@@ -176,6 +176,30 @@ test('이미지 본문: https 이미지 주소만 앞 6장까지 모으고, 글�
   assert.equal(cleanOcrText('자격요건\n* Figma\n[우데사항]\n우대 사항\n- Go\nSS ==\n~ ㅡ =\n| |l |\n@ 으 ~ ㆍ'), '자격요건\n* Figma\n[우데사항]\n우대 사항\n- Go');
 });
 
+test('이미지 본문: 한 장이라도 일시 실패(받기 실패·차단·글자 인식 오류)면 던지고, 영구 실패(404·이미지 아님)는 읽은 것으로 쳐 못 읽음(null)이다', async () => {
+  const { imageBodyText } = await import('../dist/sources/image-body.js');
+  const original = globalThis.fetch;
+  const headers = type => ({ get: name => name === 'content-type' ? type : null });
+  const image = { ok: true, status: 200, headers: headers('image/png'), arrayBuffer: async () => new ArrayBuffer(4) };
+  const responses = {
+    ok: async () => image,
+    network: async () => { throw new TypeError('fetch failed'); },
+    blocked: async () => ({ ok: false, status: 429, headers: headers(null) }),
+    missing: async () => ({ ok: false, status: 404, headers: headers(null) }),
+    html: async () => ({ ok: true, status: 200, headers: headers('text/html'), arrayBuffer: async () => new ArrayBuffer(4) }),
+  };
+  globalThis.fetch = async url => responses[new URL(url).pathname.slice(1)]();
+  const short = async () => '자격요건 React 3년';
+  const urls = names => names.map(n => `https://img.example.com/${n}`);
+  try {
+    await assert.rejects(imageBodyText(urls(['ok', 'network']), 'https://example.com', short), /image_unread/);
+    await assert.rejects(imageBodyText(urls(['blocked']), 'https://example.com', short), /image_unread/);
+    await assert.rejects(imageBodyText(urls(['ok']), 'https://example.com', async () => null), /image_unread/);
+    assert.equal(await imageBodyText(urls(['ok', 'missing', 'html']), 'https://example.com', short), null);
+    assert.equal(await imageBodyText(urls(['ok']), 'https://example.com', async () => 'React 실무 경험 3년 이상 '.repeat(8)), ('React 실무 경험 3년 이상 '.repeat(8)).trim());
+  } finally { globalThis.fetch = original; }
+});
+
 test('채용 절차: 제목 뒤 화살표 줄을 단계로 읽고, 절차가 아닌 화살표·제목 없는 줄은 읽지 않는다', async () => {
   const { parseProcess } = await import('../dist/sources/process.js');
   assert.deepEqual(parseProcess('[전형절차]\r\n 전형절차 : 서류전형 → 1차면접 → 인적성검사 → 2차면접 → 최종합격\r\n\r\n• 필요 시 레퍼런스 체크'), ['서류전형', '1차면접', '인적성검사', '2차면접', '최종합격']);

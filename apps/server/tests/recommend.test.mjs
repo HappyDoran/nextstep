@@ -564,6 +564,14 @@ test('본문이 이미지뿐인 공고는 저장할 때 글자를 읽어 조건�
     assert.deepEqual(await again(), ['https://img.example.com/4.png']);
     deps.imageText = read;
     assert.deepEqual(await again(), ['https://img.example.com/4.png']);
+    assert.deepEqual(await again(), []);
+    // 링크로 직접 넣으면 못 읽음 표시가 있어도 다시 읽는다.
+    images.length = 0;
+    deps.fetchOne.jobkorea = async () => ({ ...posting('jobkorea', '8', '못 읽은 이미지 공고', null), bodyFailure: 'body_image_only', bodyImages: ['https://img.example.com/4.png'] });
+    await s.app.inject({ method: 'POST', url: '/postings/link', headers: { cookie: a }, payload: { url: 'https://www.jobkorea.co.kr/Recruit/GI_Read/8' } });
+    const db3 = openDatabase(s.path);
+    try { await runNext(db3, createHandler(db3, deps)); } finally { db3.close(); }
+    assert.deepEqual(images.map(([u]) => u[0]), ['https://img.example.com/4.png']);
   } finally { await s.done(); }
 });
 
