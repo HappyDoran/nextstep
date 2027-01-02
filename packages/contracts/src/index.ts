@@ -125,6 +125,8 @@ export const jobSchema = z.object({
 });
 /** 프로필 초안 작업(결과 result.profile). 저장했거나 버렸으면 null. */
 export const profileDraftSchema = z.object({ job: jobSchema.nullable() });
+/** 프로필 입력칸 제안: 이미 읽어 둔 서류로 만든 직무 경력·기술. 읽은 결과가 없으면 null. */
+export const profileHintsSchema = z.object({ profile: profileSchema.nullable() });
 export type Job = z.infer<typeof jobSchema>;
 export const linkRequestSchema = z.object({ url: z.url({ protocol: /^https$/ }).max(2000) }).strict();
 
@@ -163,6 +165,11 @@ export const recommendationSchema = z.object({
   // 이 사용자 자료로 처음 들어온 시각(새 공고 표시).
   firstSeenAt: z.string().nullable().default(null),
   restored: z.boolean().default(false),
+  // 목록 보기용: 공고 요구 경력 하한(신입·무관 0, 미기재 null)과 공고 직무(추출 결과, 기타 제외).
+  // 회사 이름이 같은 내 지원 건의 가장 최근 상태와 그 시각(없으면 null).
+  applied: z.object({ status: applicationStatusSchema, updatedAt: z.string() }).nullable().default(null),
+  requiredYears: z.number().nullable().default(null),
+  jobFamilies: z.array(z.string()).default([]),
   evaluatedAt: z.string(),
 });
 export type FeedbackReason = z.infer<typeof feedbackReasonSchema>;

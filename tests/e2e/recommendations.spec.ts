@@ -37,6 +37,8 @@ test('이력서 등록·버전 되돌리기·실패 시 유지·프로필 저장
     await expect(alert(page)).toContainText('기존 이력서는 유지됩니다.');
     await expect(page.getByRole('heading', { name: 'resume-text.pdf' })).toBeVisible();
 
+    // 입력칸 제안은 이미 읽어 둔 서류 결과다. e2e는 AI를 부르지 않으므로 응답만 모의로 바꿔 표시 규칙을 본다.
+    await page.route('**/api/profile/hints', route => route.fulfill({ json: { profile: { jobFamilies: ['앱 개발'], experiences: [{ jobFamily: '앱 개발', years: 1.5 }], regions: [], remoteOk: false, employmentTypes: [], careerMax: null, skills: ['React', 'Swift'], summary: '' } } }));
     await page.getByRole('tab', { name: '프로필·필터', exact: true }).click();
     await page.getByRole('button', { name: '이력서로 초안 만들기' }).click();
     // 초안은 서버 작업이라 설정 창을 닫아도 계속되고, 끝나면 다른 화면에서도 알린다.
@@ -48,7 +50,17 @@ test('이력서 등록·버전 되돌리기·실패 시 유지·프로필 저장
     await expect(page.getByText('프로필 초안을 만들지 못했어요')).toHaveCount(0);
     await expect(page.getByText(/Ollama|qwen|로컬 AI/)).toHaveCount(0);
     await page.getByRole('checkbox', { name: '앱 개발' }).check();
-    await page.getByLabel('업무·도구·기술 (쉼표로 구분)').fill('React, Swift');
+    // 포커스가 가면 서류에서 찾은 값을 제안하고, 누르면 채운다(이미 적은 기술은 다시 제안하지 않음).
+    const appRow = page.locator('div').filter({ has: page.getByRole('checkbox', { name: '앱 개발' }) }).last();
+    await appRow.getByRole('spinbutton').focus();
+    await appRow.getByRole('button', { name: '서류 기준 1.5년 채우기' }).click();
+    await expect(appRow.getByRole('spinbutton')).toHaveValue('1.5');
+    const skills = page.getByLabel('업무·도구·기술 (쉼표로 구분)');
+    await skills.fill('React');
+    await expect(page.getByRole('button', { name: '+ React' })).toHaveCount(0);
+    await page.getByRole('button', { name: '+ Swift' }).click();
+    await expect(skills).toHaveValue('React, Swift');
+    await page.unroute('**/api/profile/hints');
     // 선호: 연봉 하한·관심 회사·선호 회사 유형도 함께 저장된다.
     await page.getByLabel(/희망 연봉 하한/).fill('4500');
     await page.getByLabel(/관심 회사/).fill('가상회사, 다른회사');
@@ -86,8 +98,8 @@ test('추천 목록 표시·관심 없음·지원 현황 저장과 작업 실패
       expect(res.status(), action).toBe(400);
     }
     // 판정 결과 화면은 응답을 모의로 바꿔 표시 규칙만 확인한다(실제 수집·AI 검증 아님).
-    const item = { postingId: 'p1', source: 'wanted', linkOnly: true, url: 'https://www.wanted.co.kr/wd/1', externalApplyUrl: null, title: '가상 프론트엔드', company: '가상회사', deadline: null, alwaysHire: false, postingStatus: '미확인', companyType: null, employeeCount: null, checkedAt: '2026-11-07T00:00:00.000Z', classification: '미확인', met: ['React 실무 3년'], unmet: [], unknown: ['기업 유형·규모 미기재'], reason: '필수 기술 일부 확인 불가', hidden: false, evaluatedAt: '2026-11-07T00:00:00.000Z' };
-    const excluded = { ...item, postingId: 'p2', source: 'jobkorea', linkOnly: false, url: 'https://www.jobkorea.co.kr/Recruit/GI_Read/2', title: '가상 백엔드', company: '다른회사', classification: '제외', unmet: ['공고 직무가 희망 직무와 다름'], reason: '공고 직무가 희망 직무와 다름' };
+    const item = { requiredYears: 3, jobFamilies: ['프론트엔드'], firstSeenAt: new Date().toISOString(), boost: 2, applied: { status: '불합격', updatedAt: '2026-11-20T00:00:00.000Z' }, postingId: 'p1', source: 'wanted', linkOnly: true, url: 'https://www.wanted.co.kr/wd/1', externalApplyUrl: null, title: '가상 프론트엔드', company: '가상회사', deadline: null, alwaysHire: false, postingStatus: '미확인', companyType: null, employeeCount: null, checkedAt: '2026-11-07T00:00:00.000Z', classification: '미확인', met: ['React 실무 3년'], unmet: [], unknown: ['기업 유형·규모 미기재'], reason: '필수 기술 일부 확인 불가', hidden: false, evaluatedAt: '2026-11-07T00:00:00.000Z' };
+    const excluded = { ...item, requiredYears: 0, jobFamilies: ['백엔드'], firstSeenAt: null, boost: 0, applied: null, postingId: 'p2', source: 'jobkorea', linkOnly: false, url: 'https://www.jobkorea.co.kr/Recruit/GI_Read/2', title: '가상 백엔드', company: '다른회사', classification: '제외', unmet: ['공고 직무가 희망 직무와 다름'], reason: '공고 직무가 희망 직무와 다름' };
     await page.route('**/api/recommendations', route => route.fulfill({ json: { items: [item, excluded], lastJob: null } }));
     let feedbackBody: unknown;
     await page.route('**/api/recommendations/p2/feedback', route => { feedbackBody = route.request().postDataJSON(); return route.fulfill({ json: { feedback: null, restored: true, hidden: false } }); });
@@ -127,8 +139,20 @@ test('추천 목록 표시·관심 없음·지원 현황 저장과 작업 실패
     await page.reload();
     await expect(page.getByLabel('출처')).toHaveValue('jobkorea');
     await expect(page.getByLabel('정렬')).toHaveValue('분류순');
-    await page.getByLabel('정렬').selectOption('마감순');
     await page.getByLabel('출처').selectOption('전체');
+    // 요구 연차순·직무순은 공고 요구 경력 하한·공고 직무로 묶는다.
+    await page.getByLabel('정렬').selectOption('요구 연차순');
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([/신입·경력 무관/, /3년 이상/]);
+    await page.getByLabel('정렬').selectOption('직무순');
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([/프론트엔드/, /백엔드/]);
+    await page.getByLabel('정렬').selectOption('새 공고순');
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([/오늘 새로/, /처음 본 날 모름/]);
+    await page.getByLabel('정렬').selectOption('내 선호순');
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([/선호에 맞음/, /선호 근거 없음/]);
+    // 같은 회사에 지원한 적이 있으면 줄에 가장 최근 지원 상태를 보인다.
+    await expect(row('가상 프론트엔드')).toContainText('지원 이력 불합격(11/20)');
+    await expect(row('가상 백엔드')).not.toContainText('지원 이력');
+    await page.getByLabel('정렬').selectOption('마감순');
     await page.getByLabel('검색(제목·회사)').fill('다른회사');
     await expect(row('가상 백엔드')).toBeVisible();
     await expect(row('가상 프론트엔드')).toHaveCount(0);

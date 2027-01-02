@@ -1,9 +1,9 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle } from 'lucide-react';
 import { Banner, Button, Checkbox, CheckChip, Field, Input, Loading, Textarea } from '@nextstep/design-system';
-import { companyTypeSchema, employmentTypeSchema, jobFamilySchema, jobSchema, profileSchema, type JobFamily, type Me, type Profile } from '@nextstep/contracts';
+import { companyTypeSchema, employmentTypeSchema, jobFamilySchema, jobSchema, profileHintsSchema, profileSchema, type JobFamily, type Me, type Profile } from '@nextstep/contracts';
 import { ACTIVE_JOB, AI_CAUSES, buttonIcon, call, draftKey, noticeKey, RequestError, useProfile, useProfileDraft, useWhen } from '../api-client';
 
 const FAMILIES = jobFamilySchema.options;
@@ -31,7 +31,10 @@ function ProfileForm({ me, initial, updatedAt }: { me: Me; initial: Profile; upd
   // 쉼표로 적는 선호 목록은 입력 중 글자를 그대로 두고 저장할 때 나눈다.
   const [texts, setTexts] = useState({ excludeCompanies: initial.excludeCompanies.join(', '), favoriteCompanies: initial.favoriteCompanies.join(', '), preferredSkills: initial.preferredSkills.join(', '), avoidSkills: initial.avoidSkills.join(', ') });
   const current = (): Profile => ({ ...form, regions: list(regions), skills: list(skills), excludeCompanies: list(texts.excludeCompanies), favoriteCompanies: list(texts.favoriteCompanies), preferredSkills: list(texts.preferredSkills), avoidSkills: list(texts.avoidSkills) });
-  const text = (name: keyof typeof texts, label: string, placeholder: string) => <Field label={label}><Input value={texts[name]} placeholder={placeholder} onChange={e => setTexts({ ...texts, [name]: e.target.value })} /></Field>;
+  const text = (name: keyof typeof texts, label: string, placeholder: string) => {
+    const field = <Field label={label}><Input value={texts[name]} placeholder={placeholder} onChange={e => setTexts({ ...texts, [name]: e.target.value })} /></Field>;
+    return name === 'preferredSkills' ? <SkillHints value={texts[name]} hints={hints?.skills ?? []} onPick={v => setTexts({ ...texts, [name]: v })}>{field}</SkillHints> : field;
+  };
   const clearDraft = () => { client.setQueryData(draftKey(me), null); client.setQueryData(noticeKey(me), null); };
   // 초안을 입력칸에 채웠으면 그 저장으로 초안을 받아들인 것이다. 필터만 고쳐 저장하면 받지 않은 초안은 남긴다.
   const [filledId, setFilledId] = useState<string | null>(null);
@@ -43,6 +46,8 @@ function ProfileForm({ me, initial, updatedAt }: { me: Me; initial: Profile; upd
       client.setQueryData(key, data); void client.invalidateQueries({ queryKey: ['recommendations', me.id] });
     },
   });
+  // 입력칸 제안: 이미 읽어 둔 서류 결과로만 만든다(AI를 새로 부르지 않음). 초안을 만들거나 저장하면 다시 읽는다.
+  const hints = useQuery({ queryKey: ['profile', 'hints', me.id], queryFn: async () => profileHintsSchema.parse(await call('profile/hints')).profile, retry: false, refetchOnWindowFocus: false }).data ?? null;
   const job = useProfileDraft(me).data ?? null;
   const running = job !== null && ACTIVE_JOB.includes(job.status);
   const ready = job?.status === '성공' ? profileSchema.safeParse(job.result?.profile).data ?? null : null;
@@ -61,7 +66,7 @@ function ProfileForm({ me, initial, updatedAt }: { me: Me; initial: Profile; upd
   const discard = useMutation({ mutationFn: () => call('profile/draft', { method: 'DELETE' }), onSuccess: clearDraft });
   // 이 구역에서 끝난 초안을 보고 있으면 다른 화면 알림은 필요 없다.
   const finished = job?.finishedAt ? job.id : null;
-  useEffect(() => { if (finished) client.setQueryData(noticeKey(me), null); }, [client, finished, me]);
+  useEffect(() => { if (finished) { client.setQueryData(noticeKey(me), null); void client.invalidateQueries({ queryKey: ['profile', 'hints', me.id] }); } }, [client, finished, me]);
   const draftError = job?.status === '실패' ? (job.errorCode === 'no_resume' ? '이력서를 먼저 등록하세요.' : `초안을 만들지 못했습니다${job.errorCode && AI_CAUSES[job.errorCode] ? `(${AI_CAUSES[job.errorCode]})` : ''}. 잠시 후 다시 시도하고, 계속되면 운영자에게 알려 주세요.`) : null;
   const toggle = <T,>(items: T[], item: T) => items.includes(item) ? items.filter(i => i !== item) : [...items, item];
   const years = (family: JobFamily) => form.experiences.find(e => e.jobFamily === family)?.years ?? '';
@@ -81,7 +86,12 @@ function ProfileForm({ me, initial, updatedAt }: { me: Me; initial: Profile; upd
     <fieldset className="flex flex-col gap-3"><legend className="mb-2 text-body-sm font-semibold">희망 직무 (복수 선택)</legend>
       {FAMILIES.map(family => <div key={family} className="flex flex-wrap items-center gap-3">
         <CheckChip checked={form.jobFamilies.includes(family)} onChange={() => setForm({ ...form, jobFamilies: toggle(form.jobFamilies, family) })} className="min-w-32">{family}</CheckChip>
-        <label className="flex items-center gap-2 text-body-sm">관련 경력(년)<Input type="number" min={0} max={50} step={0.5} value={years(family)} onChange={e => setYears(family, e.target.value)} className="!w-24" /></label>
+        <div className="group flex items-center gap-2">
+          <label className="flex items-center gap-2 text-body-sm">관련 경력(년)<Input type="number" min={0} max={50} step={0.5} value={years(family)} onChange={e => setYears(family, e.target.value)} className="!w-24" /></label>
+          {(() => { const y = hints?.experiences.find(e => e.jobFamily === family)?.years; return y !== undefined && String(y) !== String(years(family))
+            // 입력칸에 포커스가 있을 때만 오른쪽에 보인다. 누를 때 포커스를 뺏지 않아야 사라지기 전에 눌린다.
+            ? <Button size="sm" variant="secondary" className="hidden group-focus-within:inline-flex" onMouseDown={e => e.preventDefault()} onClick={() => setForm(f => ({ ...f, jobFamilies: f.jobFamilies.includes(family) ? f.jobFamilies : [...f.jobFamilies, family], experiences: [...f.experiences.filter(e => e.jobFamily !== family), { jobFamily: family, years: y }] }))}>서류 기준 {y}년 채우기</Button> : null; })()}
+        </div>
       </div>)}
     </fieldset>
     <fieldset className="flex flex-col gap-4 rounded-surface border border-border bg-background p-5"><legend className="px-1 text-body-sm font-extrabold">공고 필터 (직접 고르는 선호)</legend>
@@ -104,12 +114,25 @@ function ProfileForm({ me, initial, updatedAt }: { me: Me; initial: Profile; upd
         {companyTypeSchema.options.map(type => <CheckChip key={type} checked={form.companyTypes.includes(type)} onChange={() => setForm({ ...form, companyTypes: toggle(form.companyTypes, type) })}>{type}</CheckChip>)}
       </fieldset>
     </fieldset>
-    <Field label="업무·도구·기술 (쉼표로 구분)"><Input value={skills} onChange={e => setSkills(e.target.value)} /></Field>
+    <SkillHints value={skills} hints={hints?.skills ?? []} onPick={setSkills}><Field label="업무·도구·기술 (쉼표로 구분)"><Input value={skills} onChange={e => setSkills(e.target.value)} /></Field></SkillHints>
     <Field label="경력 요약"><Textarea value={form.summary} maxLength={2000} rows={3} onChange={e => setForm({ ...form, summary: e.target.value })} /></Field>
     <div><Button type="submit" disabled={save.isPending || form.jobFamilies.length === 0}>프로필 저장</Button></div>
     <p role="status" className="text-body-sm text-muted-foreground">{updatedAt ? `마지막 저장: ${when(updatedAt)}` : '아직 저장한 프로필이 없습니다.'}</p>
     {(save.isError || suggest.isError || discard.isError || draftError) && <p role="alert" className="text-body-sm text-destructive">{save.isError && !(save.error instanceof RequestError) ? '입력값을 확인하세요(희망 직무 1개 이상, 경력 0~50년, 요구 경력 상한 0~30년).' : (save.error ?? suggest.error ?? discard.error)?.message ?? draftError}</p>}
   </form>;
+}
+
+/** 기술 입력칸에 포커스가 있으면 아래에 서류에서 찾은 기술 중 아직 안 적은 것을 띄운다. 누르면 쉼표 목록 끝에 더한다. */
+function SkillHints({ value, hints, onPick, children }: { value: string; hints: string[]; onPick: (next: string) => void; children: ReactNode }) {
+  const have = new Set(list(value).map(s => s.toLowerCase()));
+  const left = hints.filter(h => !have.has(h.toLowerCase())).slice(0, 20);
+  return <div className="group relative">
+    {children}
+    {left.length > 0 && <div className="absolute inset-x-0 top-full z-20 mt-1 hidden flex-wrap items-center gap-1.5 rounded-surface border border-border bg-card p-2 shadow-[var(--ds-shadow-md)] group-focus-within:flex">
+      <span className="mr-1 text-caption text-muted-foreground">서류에서 찾은 기술</span>
+      {left.map(h => <Button key={h} size="sm" variant="quiet" onMouseDown={e => e.preventDefault()} onClick={() => onPick([...list(value), h].join(', '))}>+ {h}</Button>)}
+    </div>}
+  </div>;
 }
 
 const families = (p: Profile) => p.jobFamilies.map(f => { const y = p.experiences.find(e => e.jobFamily === f)?.years; return y === undefined ? f : `${f} ${y}년`; }).join(', ');

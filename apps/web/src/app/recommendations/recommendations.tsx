@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Check, ExternalLink, LoaderCircle, RefreshCw } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Banner, Button, buttonClass, ClassLabel, classTag, DueDate, Field, Input, Lane, Row, RowList, RowTrigger, Select, Sheet, Skeleton, StatePanel, Tag, Toggle } from '@nextstep/design-system';
-import { feedbackReasonSchema, jobSchema, profileSchema, type FeedbackReason, recommendationClassSchema, recommendationListSchema, type Job, type Me, type Recommendation } from '@nextstep/contracts';
+import { feedbackReasonSchema, jobFamilySchema, jobSchema, profileSchema, type FeedbackReason, recommendationClassSchema, recommendationListSchema, type Job, type Me, type Recommendation } from '@nextstep/contracts';
 import { ACTIVE_JOB, AI_CAUSES, buttonIcon as icon, call, monthDay, SOURCE_NAMES, useApplications, useDocument, useMailConnection, useProfile, useStored, useWhen } from '../api-client';
 import { Account } from '../account';
 import { Frame, progressText, SignedIn, useLatestRefresh } from '../frame';
@@ -53,8 +53,45 @@ function laneOf(i: Recommendation, now: number) {
   return days < 0 ? '마감 지남' : days < 7 ? '7일 안에 마감' : days < 14 ? '2주 안에 마감' : '그 이후';
 }
 const DUE_LANES = ['7일 안에 마감', '2주 안에 마감', '그 이후', '상시 채용', '마감 미확인', '마감 지남'];
+// 정렬마다 묶음을 나눈다: 마감(남은 날)·분류·요구 연차(공고 요구 경력 하한, 내 경력과 차이)·직무(공고 직무 첫째)·새 공고(처음 본 때)·선호(서버 boost). 보는 방식만 바꾸고 판정은 그대로다.
+const SORTS = ['마감순', '분류순', '요구 연차순', '직무순', '새 공고순', '내 선호순'] as const;
+type Sort = (typeof SORTS)[number];
+type LaneContext = { now: number; have: (i: Recommendation) => number | null };
+const FAMILY_ORDER = jobFamilySchema.options as readonly string[];
+const UNKNOWN_RANK = 1000;
+const yearsText = (y: number) => `${Math.round(y * 10) / 10}년`;
+function laneName(sort: Sort, i: Recommendation, { now, have }: LaneContext) {
+  if (sort === '마감순') return laneOf(i, now);
+  if (sort === '분류순') return groupOf(i);
+  if (sort === '요구 연차순') {
+    if (i.requiredYears === null) return '요구 경력 미기재';
+    if (i.requiredYears === 0) return '신입·경력 무관';
+    const mine = have(i);
+    const gap = mine === null ? null : i.requiredYears - mine;
+    return `${i.requiredYears}년 이상${gap === null ? '' : gap > 0 ? ` · ${yearsText(gap)} 부족` : ' · 경력 충족'}`;
+  }
+  if (sort === '직무순') return i.jobFamilies[0] ?? '직무 미확인';
+  if (sort === '새 공고순') return NEW_LANES[newRank(i, now)]!;
+  return i.boost > 0 ? '선호에 맞음' : i.boost < 0 ? '선호와 어긋남' : '선호 근거 없음';
+}
+function laneRank(sort: Sort, i: Recommendation, { now }: LaneContext) {
+  if (sort === '마감순') return DUE_LANES.indexOf(laneOf(i, now));
+  if (sort === '분류순') return GROUPS.indexOf(groupOf(i));
+  if (sort === '요구 연차순') return i.requiredYears ?? UNKNOWN_RANK;
+  if (sort === '직무순') { const f = i.jobFamilies[0]; return f === undefined ? UNKNOWN_RANK : FAMILY_ORDER.includes(f) ? FAMILY_ORDER.indexOf(f) : FAMILY_ORDER.length; }
+  if (sort === '새 공고순') return newRank(i, now);
+  return i.boost > 0 ? 0 : i.boost === 0 ? 1 : 2;
+}
+const NEW_LANES = ['오늘 새로', '이번 주', '그 이전', '처음 본 날 모름'];
+function newRank(i: Recommendation, now: number) {
+  if (!i.firstSeenAt) return 3;
+  const age = now - Date.parse(i.firstSeenAt);
+  return age < DAY ? 0 : age < 7 * DAY ? 1 : 2;
+}
 const isBool = (v: unknown) => typeof v === 'boolean';
 const dueTime = (i: Recommendation) => (i.closedAt ? Date.parse(i.closedAt) : i.alwaysHire || !i.deadline ? Infinity : Date.parse(i.deadline));
+// 지원 이력: 회사 이름이 같은 내 지원 건의 가장 최근 상태(예전 지원을 다시 보지 않도록).
+const appliedText = (i: Recommendation) => (i.applied ? `지원 이력 ${i.applied.status}(${monthDay(i.applied.updatedAt)})` : null);
 
 function RecommendationList({ me }: { me: Me }) {
   const client = useQueryClient();
@@ -89,7 +126,7 @@ function RecommendationList({ me }: { me: Me }) {
   const [source, setSource] = useStored<keyof typeof SOURCE_NAMES | '전체'>(me, 'recommendations.source', '전체', v => v === '전체' || (typeof v === 'string' && Object.hasOwn(SOURCE_NAMES, v)));
   const [soon, setSoon] = useStored(me, 'recommendations.soon', false, isBool);
   const [search, setSearch] = useState('');
-  const [sort, setSort] = useStored<'마감순' | '분류순'>(me, 'recommendations.sort', '마감순', v => v === '마감순' || v === '분류순');
+  const [sort, setSort] = useStored<Sort>(me, 'recommendations.sort', '마감순', v => (SORTS as readonly unknown[]).includes(v));
   const [limit, setLimit] = useState(PAGE);
   const [openId, setOpenId] = useState<string | null>(null);
   const busy = running || refresh.isPending || link.isPending;
@@ -104,6 +141,13 @@ function RecommendationList({ me }: { me: Me }) {
   // 목록 줄의 '저장' 표시: 같은 공고 URL로 저장한 지원 건이 있으면 저장됨.
   const savedApps = useApplications(me, { refetchOnWindowFocus: false });
   const savedUrls = new Set((savedApps.data ?? []).map(a => a.postingUrl));
+  // 요구 연차순 묶음의 부족한 연차: 공고 직무와 같은 내 직무 경력(없으면 가장 긴 경력)과 비교한다.
+  const experiences = profileSchema.safeParse(useProfile(me).data?.profile).data?.experiences ?? [];
+  const ctx: LaneContext = { now, have: i => {
+    const same = experiences.filter(e => i.jobFamilies.includes(e.jobFamily));
+    const pool = same.length ? same : experiences;
+    return pool.length ? Math.max(...pool.map(e => e.years)) : null;
+  } };
   const q = search.trim().toLowerCase();
   const matches = (i: Recommendation) => i.hidden === showHidden && laneOf(i, now) !== '마감 지남' && (source === '전체' || i.source === source)
     && (!soon || (!i.closedAt && !i.alwaysHire && i.deadline !== null && Date.parse(i.deadline) >= now && Date.parse(i.deadline) - now <= 7 * DAY))
@@ -111,15 +155,16 @@ function RecommendationList({ me }: { me: Me }) {
   const visible = all.filter(matches);
   const counts = Object.fromEntries(GROUPS.map(g => [g, visible.filter(i => groupOf(i) === g).length])) as Record<Group, number>;
   const items = visible.filter(i => !filter || groupOf(i) === filter)
-    // 마감순은 그리는 묶음 순서(마감 지남이 맨 뒤)대로 먼저 나눠야 앞 30건이 화면 위 묶음부터 채워진다.
+    // 그리는 묶음 순서대로 먼저 나눠야 앞 30건이 화면 위 묶음부터 채워진다.
     // 같은 묶음 안에서는 선호(관심 회사·선호 기술 등, 서버가 계산한 boost)가 높은 공고를 먼저, 그다음 마감순.
-    .sort((a, b) => sort === '분류순' ? GROUPS.indexOf(groupOf(a)) - GROUPS.indexOf(groupOf(b)) || b.boost - a.boost || dueTime(a) - dueTime(b)
-      : DUE_LANES.indexOf(laneOf(a, now)) - DUE_LANES.indexOf(laneOf(b, now)) || b.boost - a.boost || dueTime(a) - dueTime(b));
+    // 새 공고순은 같은 묶음 안에서도 늦게 들어온 공고를 먼저 둔다.
+    .sort((a, b) => laneRank(sort, a, ctx) - laneRank(sort, b, ctx) || (sort === '새 공고순' ? (b.firstSeenAt ?? '').localeCompare(a.firstSeenAt ?? '') : 0) || b.boost - a.boost || dueTime(a) - dueTime(b));
   const shown = items.slice(0, limit);
-  const lanes = (sort === '마감순' ? DUE_LANES : [...GROUPS]).map(name => ({
+  const laneNames = [...new Set(items.map(i => laneName(sort, i, ctx)))];
+  const lanes = laneNames.map(name => ({
     name,
-    total: items.filter(i => (sort === '마감순' ? laneOf(i, now) : groupOf(i)) === name).length,
-    rows: shown.filter(i => (sort === '마감순' ? laneOf(i, now) : groupOf(i)) === name),
+    total: items.filter(i => laneName(sort, i, ctx) === name).length,
+    rows: shown.filter(i => laneName(sort, i, ctx) === name),
   })).filter(l => l.rows.length > 0);
   const opened = all.find(i => i.postingId === openId) ?? null;
   const submitLink = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); link.mutate(String(new FormData(e.currentTarget).get('url'))); };
@@ -148,7 +193,7 @@ function RecommendationList({ me }: { me: Me }) {
       </Select></div>
       <Toggle checked={soon} onChange={e => setSoon(e.target.checked)}>7일 안에 마감</Toggle>
       <Toggle checked={showHidden} onChange={e => setShowHidden(e.target.checked)}>관심 없음만 보기</Toggle>
-      <div className="ml-auto w-32"><Select aria-label="정렬" value={sort} onChange={e => setSort(e.target.value as typeof sort)}><option>마감순</option><option>분류순</option></Select></div>
+      <div className="ml-auto w-36"><Select aria-label="정렬" value={sort} onChange={e => setSort(e.target.value as Sort)}>{SORTS.map(o => <option key={o}>{o}</option>)}</Select></div>
     </div>
     <FilterSummary me={me} />
 
@@ -162,7 +207,7 @@ function RecommendationList({ me }: { me: Me }) {
                   <ClassLabel classification={item.classification} />
                   <RowTrigger onClick={() => setOpenId(item.postingId)}>
                     <span className="block truncate text-body font-bold">{item.title}</span>
-                    <span className="block truncate text-caption text-muted-foreground">{isNew(item, now) && <b className="mr-1 font-bold text-primary">새 공고</b>}{item.company} · {SOURCE_NAMES[item.source]}{item.linkOnly ? ' · 링크 판정' : ''}{item.restored ? ' · 직접 복구' : ''}{item.feedback === 'up' ? ' · 좋아요' : ''}{item.signals.map(sig => ` · ${sig}`).join('')}</span>
+                    <span className="block truncate text-caption text-muted-foreground">{isNew(item, now) && <b className="mr-1 font-bold text-primary">새 공고</b>}{item.company}{item.applied && <b className="font-semibold text-foreground"> · {appliedText(item)}</b>} · {SOURCE_NAMES[item.source]}{item.linkOnly ? ' · 링크 판정' : ''}{item.restored ? ' · 직접 복구' : ''}{item.feedback === 'up' ? ' · 좋아요' : ''}{item.signals.map(sig => ` · ${sig}`).join('')}</span>
                   </RowTrigger>
                   <span className="line-clamp-2 text-caption text-muted-foreground">{item.reason}</span>
                   <DueDate days={item.closedAt ? -1 : item.alwaysHire || !item.deadline ? null : Math.floor((Date.parse(item.deadline) - now) / DAY)} {...(item.deadline && !item.alwaysHire ? { date: monthDay(item.deadline) } : {})} />
@@ -225,7 +270,7 @@ function Detail({ item, me, listKey, onClose }: { item: Recommendation; me: Me; 
   </section>;
   const error = hide.error ?? track.error ?? feedback.error ?? close.error;
   return <Sheet open onClose={onClose} classification={item.classification} title={item.title}
-    eyebrow={<div className="flex flex-wrap gap-1.5"><Tag classification={item.classification} />{item.signals.map(sig => <Tag key={sig}>{sig}</Tag>)}{item.restored && <Tag>직접 복구</Tag>}{item.feedback === 'up' && <Tag>좋아요</Tag>}</div>}
+    eyebrow={<div className="flex flex-wrap gap-1.5"><Tag classification={item.classification} />{item.signals.map(sig => <Tag key={sig}>{sig}</Tag>)}{item.restored && <Tag>직접 복구</Tag>}{item.feedback === 'up' && <Tag>좋아요</Tag>}{item.applied && <Tag>{appliedText(item)}</Tag>}</div>}
     meta={`${item.company} · ${SOURCE_NAMES[item.source]}${item.linkOnly ? ' · 링크 판정' : ''}`}
     footer={<>
       <Button variant="quiet" disabled={hide.isPending || feedback.isPending} onClick={() => item.feedback === 'down' ? feedback.mutate({ feedback: null }) : hide.mutate(!item.hidden)}>{item.hidden ? '숨김 해제' : '관심 없음'}</Button>

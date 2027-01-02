@@ -201,6 +201,8 @@ test('프로필 초안은 요청을 떠나도 서버가 만들어 두고, 버리
     const b = await signup(app, path, 'b@example.com');
     assert.equal((await app.inject({ method: 'POST', url: '/profile/suggest', headers: { cookie: a } })).statusCode, 409);
     assert.equal(await draft(a), null);
+    const hints = cookie => app.inject({ url: '/profile/hints', headers: { cookie } }).then(r => r.json().profile);
+    assert.equal(await hints(a), null);
     await upload(app, a, fixture('resume-text.pdf'), 'a.pdf');
     const started = await app.inject({ method: 'POST', url: '/profile/suggest', headers: { cookie: a } });
     assert.equal(started.statusCode, 202);
@@ -210,9 +212,13 @@ test('프로필 초안은 요청을 떠나도 서버가 만들어 두고, 버리
     assert.ok(Array.isArray(done.result.profile.jobFamilies));
     assert.equal(done.id, started.json().id);
     assert.equal(await draft(b), null);
-    // 버리면 사라진다.
+    // 입력칸 제안은 읽어 둔 서류 결과로 만들고, 다른 사용자에게는 없다.
+    assert.deepEqual((await hints(a)).skills, done.result.profile.skills);
+    assert.equal(await hints(b), null);
+    // 버리면 사라진다. 입력칸 제안은 서류 결과라 남는다.
     assert.equal((await app.inject({ method: 'DELETE', url: '/profile/draft', headers: { cookie: a } })).statusCode, 204);
     assert.equal(await draft(a), null);
+    assert.ok(await hints(a));
     // 프로필(필터)만 저장해서는 받지 않은 초안이 사라지지 않는다. 이력서를 지우면 초안도 지운다.
     await app.inject({ method: 'POST', url: '/profile/suggest', headers: { cookie: a } });
     const next = await settled(a);

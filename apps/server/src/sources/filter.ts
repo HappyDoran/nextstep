@@ -27,7 +27,7 @@ export function employmentOk(p: PostingFacts, f: Pick<Profile, 'employmentTypes'
 }
 
 // 회사 이름 비교: (주)·㈜·주식회사·공백·대소문자를 무시하고 사용자가 적은 이름이 들어 있으면 같은 회사로 본다.
-const companyKey = (name: string) => name.replace(/\(주\)|㈜|주식회사|\(유\)|\s+/g, '').toLowerCase();
+export const companyKey = (name: string) => name.replace(/\(주\)|㈜|주식회사|\(유\)|\s+/g, '').toLowerCase();
 // 같은 공고 판단(2026-11-28): 여러 출처에 올린 같은 공고는 회사 이름과 제목(대괄호 머리말·띄어쓰기·기호 무시)이 같다.
 export const postingKey = (company: string, title: string) => `${companyKey(company)}|${title.toLowerCase().replace(/\[[^\]]*\]/g, '').replace(/[^0-9a-z가-힣]/g, '')}`;
 export const companyMatches = (company: string, names: string[]) => names.some(n => companyKey(n) && companyKey(company).includes(companyKey(n)));

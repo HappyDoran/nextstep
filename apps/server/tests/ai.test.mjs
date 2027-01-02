@@ -135,11 +135,12 @@ test('프로필 초안은 지원자 추출의 직무별 실무 개월을 합쳐 
   const { profileFromCandidate } = await import('../dist/prompts/profile.js');
   const p = profileFromCandidate({
     careers: [{ family: '프론트엔드', months: 12, stack: ['React'] }, { family: '앱개발', months: 18, stack: ['Swift'] }, { family: '프론트엔드', months: 6, stack: [] }, { family: 'PO', months: 24, stack: [] }],
-    skills: ['React', ' React ', 'Swift'],
+    skills: ['React', ' React ', 'Swift', '협업', '문서 작성', 'Communication'],
   });
   // PO는 기획 별칭으로 맞춘다.
   assert.deepEqual(p.jobFamilies, ['프론트엔드', '앱 개발', '기획']);
   assert.deepEqual(p.experiences, [{ jobFamily: '프론트엔드', years: 1.5 }, { jobFamily: '앱 개발', years: 1.5 }, { jobFamily: '기획', years: 2 }]);
+  // 기술칸에는 기술 이름만: 한글 업무·소양 문구와 영문 소양어는 뺀다.
   assert.deepEqual(p.skills, ['React', 'Swift']);
   assert.equal(p.summary, '');
   // 영어 직무 이름은 별칭으로 맞추고, 연도처럼 틀린 개월(2025)은 연수로 쓰지 않는다(2026-11-22 홈서버 실측).

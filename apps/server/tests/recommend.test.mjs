@@ -473,6 +473,13 @@ test('선호: 제외 회사는 목록에서 빠지고, 관심 회사·선호 기
     await save({});
     await s.app.inject({ method: 'PUT', url: `/recommendations/${item.postingId}/feedback`, headers: { cookie: a }, payload: { feedback: 'up' } });
     assert.deepEqual((await list()).find(i => i.postingId === item.postingId).signals, ['전에 관심 보인 회사', '내 기술: React']);
+    // 지원한 회사: 회사 이름이 같은 지원 건의 가장 최근 상태를 보인다. 불합격한 회사는 관심 회사로 올리지 않는다.
+    assert.equal(item.applied, null);
+    await s.app.inject({ method: 'PUT', url: `/recommendations/${item.postingId}/feedback`, headers: { cookie: a }, payload: { feedback: null } });
+    assert.equal((await s.app.inject({ method: 'POST', url: '/applications', headers: { cookie: a }, payload: { company: '가상회사', roleTitle: '예전 지원', status: '불합격' } })).statusCode, 201);
+    const rejected = (await list()).find(i => i.postingId === item.postingId);
+    assert.equal(rejected.applied.status, '불합격');
+    assert.deepEqual(rejected.signals, ['내 기술: React']);
     // 제외 회사는 목록에서 빠진다.
     await save({ excludeCompanies: ['가상 회사'] });
     assert.deepEqual(await list(), []);
@@ -480,4 +487,12 @@ test('선호: 제외 회사는 목록에서 빠지고, 관심 회사·선호 기
     assert.equal(latest.overview.newPostings, 2);
     assert.equal(typeof latest.overview.basicNow, 'number');
   } finally { await s.done(); }
+});
+
+test('목록 보기용 요구 연차: 신입·무관이 있으면 0, 경력직만이면 가장 낮은 하한, 모르면 null', async () => {
+  const { requiredYears } = await import('../dist/recommend/routes.js');
+  assert.equal(requiredYears([]), null);
+  assert.equal(requiredYears([{ type: 'NEWBIE', fromYears: null }, { type: 'EXPERIENCED', fromYears: 3 }]), 0);
+  assert.equal(requiredYears([{ type: 'EXPERIENCED', fromYears: 5 }, { type: 'EXPERIENCED', fromYears: 2 }]), 2);
+  assert.equal(requiredYears([{ type: 'EXPERIENCED', fromYears: null }]), null);
 });

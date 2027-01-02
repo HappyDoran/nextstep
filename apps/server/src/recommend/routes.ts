@@ -1,13 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { FastifyInstance } from 'fastify';
-import { type Profile, linkRequestSchema, profileDraftSchema, profileSchema, recommendationFeedbackSchema, recommendationListSchema, recommendationSchema, latestRefreshSchema } from '@nextstep/contracts';
+import { type Profile, linkRequestSchema, profileDraftSchema, profileHintsSchema, profileSchema, recommendationFeedbackSchema, recommendationListSchema, recommendationSchema, latestRefreshSchema } from '@nextstep/contracts';
 import { requireUser } from '../auth.js';
 import { profileFromCandidate } from '../prompts/profile.js';
 import { extractCandidate } from '../prompts/candidate.js';
-import { candidateFor } from '../ai/remote.js';
+import { candidateFor, docsKey } from '../ai/remote.js';
 import { enqueue, getJob, latestJob, runNext, type ClaimedJob, type JobOutcome } from './jobs.js';
 import { documentsText, parsePostingLink, rowFacts } from './pipeline.js';
-import { companyMatches, passesFilter, postingKey } from '../sources/filter.js';
+import { companyKey, companyMatches, passesFilter, postingKey } from '../sources/filter.js';
 import { norm } from './classify.js';
 
 type Row = {
@@ -17,17 +17,34 @@ type Row = {
   location: string | null; remote: number | null; careers: string; requirements: string | null; closed_at: string | null; first_seen_at: string | null;
 };
 
+// 목록 보기(요구 연차순·직무순)용 공고 사실. 신입·무관이 있으면 0년, 경력직만이면 가장 낮은 요구 연차, 모르면 null.
+export function requiredYears(careers: { type: string; fromYears: number | null }[]) {
+  if (!careers.length) return null;
+  if (careers.some(c => c.type !== 'EXPERIENCED')) return 0;
+  const years = careers.map(c => c.fromYears).filter((y): y is number => y !== null);
+  return years.length ? Math.min(...years) : null;
+}
+const postingFamilies = (requirements: string | null) => {
+  const f = requirements ? (JSON.parse(requirements) as { jobFamilies?: unknown }).jobFamilies : null;
+  return Array.isArray(f) ? f.filter((x): x is string => typeof x === 'string' && x !== '기타') : [];
+};
+
 // 선호로 목록 순서만 조금 바꾼다(판정은 그대로, P1-19 ④): 관심 회사 +3, 선호 회사 유형 +1, 공고 조건에 든 선호 기술 하나당 +1(최대 3),
 // 필수 조건에 든 피하는 기술 하나당 -2. 근거는 목록에 표시한다.
 // 선호 입력은 모두 선택(2026-11-28): 비워 두면 사용자가 이미 남긴 것으로 대신한다.
-// 관심 회사 → 지원 현황에 넣었거나 좋아요한 회사, 선호 기술 → 프로필 기술, 별로(회사 이유)를 고른 회사는 같은 회사 다른 공고도 내린다.
-type Learned = { likedCompanies: string[]; dislikedCompanies: string[] };
+// 관심 회사 → 지원 현황에 넣었거나 좋아요한 회사(불합격한 회사는 빼고), 선호 기술 → 프로필 기술, 별로(회사 이유)를 고른 회사는 같은 회사 다른 공고도 내린다.
+// 지원한 회사(2027-01-02 사용자 요청): 회사 이름이 같은 지원 건의 가장 최근 상태를 추천 줄에 보인다. 이름 일부만 같은 계열사는 다른 회사로 본다.
+type Applied = { status: string; updatedAt: string };
+type Learned = { likedCompanies: string[]; dislikedCompanies: string[]; applied: Map<string, Applied> };
 function learned(db: DatabaseSync, userId: string): Learned {
-  const liked = db.prepare(`SELECT company FROM applications WHERE user_id = ?
+  const applied = new Map<string, Applied>();
+  const apps = db.prepare('SELECT company, status, updated_at FROM applications WHERE user_id = ? ORDER BY updated_at DESC').all(userId) as { company: string; status: string; updated_at: string }[];
+  for (const a of apps) { const k = companyKey(a.company); if (k && !applied.has(k)) applied.set(k, { status: a.status, updatedAt: a.updated_at }); }
+  const liked = db.prepare(`SELECT company FROM applications WHERE user_id = ? AND status <> '불합격'
     UNION SELECT p.company FROM recommendations r JOIN postings p ON p.id = r.posting_id WHERE r.user_id = ? AND p.owner_user_id = ? AND r.feedback = 'up'`).all(userId, userId, userId) as { company: string }[];
   const disliked = db.prepare(`SELECT DISTINCT p.company FROM recommendations r JOIN postings p ON p.id = r.posting_id
     WHERE r.user_id = ? AND p.owner_user_id = ? AND r.feedback = 'down' AND r.feedback_reason = '회사(규모·분야)'`).all(userId, userId) as { company: string }[];
-  return { likedCompanies: liked.map(r => r.company), dislikedCompanies: disliked.map(r => r.company) };
+  return { likedCompanies: liked.map(r => r.company), dislikedCompanies: disliked.map(r => r.company), applied };
 }
 
 function preference(row: Row, profile: Profile | null, past: Learned) {
@@ -140,6 +157,8 @@ export function registerRecommendations(app: FastifyInstance, db: DatabaseSync) 
         companyType: row.company_type, employeeCount: row.employee_count, checkedAt: row.checked_at,
         classification: row.classification, met: j.met, unmet: j.unmet, unknown: j.unknown, reason: j.reason, hidden: row.hidden === 1, feedback: row.feedback, feedbackReason: row.feedback_reason, restored: row.restored === 1, evaluatedAt: row.evaluated_at,
         boost: pref.boost, signals: pref.signals, firstSeenAt: row.first_seen_at,
+        applied: past.applied.get(companyKey(row.company)) ?? null,
+        requiredYears: requiredYears(JSON.parse(row.careers) as { type: string; fromYears: number | null }[]), jobFamilies: postingFamilies(row.requirements),
       });
     });
     return recommendationListSchema.parse({ items, lastJob: latestJob(db, user.id, 'refresh') });
@@ -201,6 +220,15 @@ export function registerRecommendations(app: FastifyInstance, db: DatabaseSync) 
     const user = requireUser(db, request, reply);
     if (!user) return reply;
     return profileDraftSchema.parse({ job: latestJob(db, user.id, 'suggest') });
+  });
+
+  // 프로필 입력칸 제안: 이미 읽어 둔 서류 결과(candidate_facts)로만 만든다. 없으면 null이고 AI를 새로 부르지 않는다.
+  app.get('/profile/hints', async (request, reply) => {
+    const user = requireUser(db, request, reply);
+    if (!user) return reply;
+    const docs = documentsText(db, user.id);
+    const row = docs ? db.prepare('SELECT facts FROM candidate_facts WHERE user_id = ? AND docs_key = ?').get(user.id, docsKey(docs.text)) as { facts: string } | undefined : undefined;
+    return profileHintsSchema.parse({ profile: row ? profileFromCandidate(JSON.parse(row.facts)) : null });
   });
 
   app.delete('/profile/draft', async (request, reply) => {
