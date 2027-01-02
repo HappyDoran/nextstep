@@ -52,9 +52,14 @@ test('이력서 등록·버전 되돌리기·실패 시 유지·프로필 저장
     await page.getByRole('checkbox', { name: '앱 개발' }).check();
     // 포커스가 가면 서류에서 찾은 값을 제안하고, 누르면 채운다(이미 적은 기술은 다시 제안하지 않음).
     const appRow = page.locator('div').filter({ has: page.getByRole('checkbox', { name: '앱 개발' }) }).last();
+    // 직무 이름에 공백이 있어도('앱 개발') 안내가 입력칸 설명으로 읽힌다. 키보드로 채우면 포커스가 입력칸으로 돌아온다.
     await appRow.getByRole('spinbutton').focus();
-    await appRow.getByRole('button', { name: '서류 기준 1.5년 채우기' }).click();
+    await expect(appRow.getByRole('spinbutton')).toHaveAccessibleDescription(/서류 기준 1.5년/);
+    await page.keyboard.press('Tab');
+    await expect(appRow.getByRole('button', { name: '서류 기준 1.5년 채우기' })).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(appRow.getByRole('spinbutton')).toHaveValue('1.5');
+    await expect(appRow.getByRole('spinbutton')).toBeFocused();
     const skills = page.getByLabel('업무·도구·기술 (쉼표로 구분)');
     await skills.fill('React');
     await expect(page.getByRole('button', { name: 'React 더하기' })).toHaveCount(0);

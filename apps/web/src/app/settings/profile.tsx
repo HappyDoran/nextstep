@@ -85,15 +85,16 @@ function ProfileForm({ me, initial, updatedAt }: { me: Me; initial: Profile; upd
     {ready && applied && <DraftReview now={current()} next={applied} otherEdits={JSON.stringify({ ...current(), jobFamilies: 0, experiences: 0, skills: 0, summary: 0 }) !== JSON.stringify({ ...initial, jobFamilies: 0, experiences: 0, skills: 0, summary: 0 })} busy={save.isPending || discard.isPending}
       onSave={() => save.mutate({ profile: applied, consume: true })} onFill={() => { setFilledId(job?.id ?? null); setForm(applied); setSkills(applied.skills.join(', ')); }} onDiscard={() => discard.mutate()} />}
     <fieldset className="flex flex-col gap-3"><legend className="mb-2 text-body-sm font-semibold">희망 직무 (복수 선택)</legend>
-      {FAMILIES.map(family => <div key={family} className="flex flex-wrap items-center gap-3">
+      {FAMILIES.map((family, i) => <div key={family} className="flex flex-wrap items-center gap-3">
         <CheckChip checked={form.jobFamilies.includes(family)} onChange={() => setForm({ ...form, jobFamilies: toggle(form.jobFamilies, family) })} className="min-w-32">{family}</CheckChip>
         <div className="group flex items-center gap-2">
-          {(() => { const y = hints?.experiences.find(e => e.jobFamily === family)?.years; const show = y !== undefined && String(y) !== String(years(family)); const hintId = `${yearsHintId}-${family}`; return <>
+          {(() => { const y = hints?.experiences.find(e => e.jobFamily === family)?.years; const show = y !== undefined && String(y) !== String(years(family)); const hintId = `${yearsHintId}-${i}`; return <>
           <label className="flex items-center gap-2 text-body-sm">관련 경력(년)<Input type="number" min={0} max={50} step={0.5} value={years(family)} aria-describedby={show ? hintId : undefined} onChange={e => setYears(family, e.target.value)} className="!w-24" /></label>
           {show && <span id={hintId} className="sr-only">서류 기준 {y}년. Tab으로 채우기 버튼에 갈 수 있어요</span>}
           {show
             // 입력칸에 포커스가 있을 때만 오른쪽에 보인다. 누를 때 포커스를 뺏지 않아야 사라지기 전에 눌린다.
-            ? <Button size="sm" variant="secondary" className="hidden group-focus-within:inline-flex" onMouseDown={e => e.preventDefault()} onClick={() => setForm(f => ({ ...f, jobFamilies: f.jobFamilies.includes(family) ? f.jobFamilies : [...f.jobFamilies, family], experiences: [...f.experiences.filter(e => e.jobFamily !== family), { jobFamily: family, years: y }] }))}>서류 기준 {y}년 채우기</Button> : null}</>; })()}
+            // 누르면 버튼이 사라지므로 포커스를 같은 묶음의 입력칸으로 돌린다(키보드로 누른 경우 body로 빠지지 않게).
+            ? <Button size="sm" variant="secondary" className="hidden group-focus-within:inline-flex" onMouseDown={e => e.preventDefault()} onClick={e => { e.currentTarget.closest('.group')?.querySelector('input')?.focus(); setForm(f => ({ ...f, jobFamilies: f.jobFamilies.includes(family) ? f.jobFamilies : [...f.jobFamilies, family], experiences: [...f.experiences.filter(e => e.jobFamily !== family), { jobFamily: family, years: y }] })); }}>서류 기준 {y}년 채우기</Button> : null}</>; })()}
         </div>
       </div>)}
     </fieldset>
