@@ -88,7 +88,7 @@ function laneRank(sort: Sort, i: Recommendation, { now }: LaneContext) {
 }
 const NEW_LANES = ['오늘 새로', '이번 주', '그 이전', '처음 본 날 모름'];
 // 직원 수 구간(작은 회사부터). 직원 수가 없으면 미확인(기업 유형 이름만으로 인원을 정하지 않는다).
-const SIZE_LANES = ['50명 미만', '50~299명', '300~999명', '1,000명 이상', '직원 수 미확인'];
+const SIZE_LANES = ['직원 50명 미만', '직원 50~299명', '직원 300~999명', '직원 1,000명 이상', '직원 수 미확인'];
 const sizeRank = (i: Recommendation) => (i.employeeCount === null ? 4 : i.employeeCount < 50 ? 0 : i.employeeCount < 300 ? 1 : i.employeeCount < 1000 ? 2 : 3);
 function newRank(i: Recommendation, now: number) {
   if (!i.firstSeenAt) return 3;
