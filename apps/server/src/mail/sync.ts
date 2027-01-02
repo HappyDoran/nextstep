@@ -187,7 +187,7 @@ async function interpretUnlinked(db: DatabaseSync, userId: string, ai: { interpr
       // 해석 중 연결 해제·계정 삭제·이미 처리됐으면 반영하지 않는다.
       const still = db.prepare("SELECT 1 FROM mail_messages m JOIN mail_connections c ON c.user_id = m.user_id WHERE m.id = ? AND m.user_id = ? AND m.outcome = 'unlinked'").get(row.id, userId);
       if (!still) { db.exec('ROLLBACK'); return null; }
-      const outcome = applyInterpretation(db, { id: row.id, userId, messageKey: row.message_key, subject: row.subject, receivedAt: row.received_at, verdict: { status: row.classification as never, evidence: null, platform: row.platform ?? platformOf(body.fromAddress), postingKeys: [] } }, interp);
+      const outcome = applyInterpretation(db, { id: row.id, userId, messageKey: row.message_key, subject: row.subject, receivedAt: row.received_at, verdict: { status: row.classification as never, evidence: null, platform: row.platform ?? platformOf(body.fromAddress), postingKeys: [] } }, interp, mainBody(body.text));
       db.prepare('UPDATE mail_messages SET outcome = ?, classification = ?, interpret_attempts = interpret_attempts + 1 WHERE id = ? AND user_id = ?').run(outcome, interp.status, row.id, userId);
       return outcome;
     });
