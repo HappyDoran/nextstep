@@ -1,7 +1,6 @@
 // 이미지 본문 조건 추출을 로컬 AI로 정답 사례에 돌려 원문·글자 인식 글(잡음 줄 빼기 전후)을 비교한다.
 // 실행: pnpm --filter @nextstep/server build && node --env-file-if-exists=apps/server/.env.local apps/server/tests/prompts/ocr-eval.mjs [모델]
 // 모델을 주지 않으면 서버 기본 모델(NEXTSTEP_OLLAMA_MODEL 또는 qwen3:1.7b). 운영 공고 모델은 nextstep-posting. 재시도까지 서버와 같은 extractRequirements를 쓴다.
-// 2027-01-02 지시문에 '글자 인식 글' 안내를 붙인 변형도 재 봤으나 두 모델 모두 나아지지 않아 넣지 않았다(검증 기록).
 import { readFileSync } from 'node:fs';
 import { cleanOcrText } from '../../dist/documents/ocr.js';
 import { extractRequirements } from '../../dist/prompts/requirements.js';

@@ -15,9 +15,15 @@
     },
     {
       "id": "bracket-team",
-      "tags": ["대괄호 팀명 빼기"],
+      "tags": ["대괄호 팀명 유지"],
       "mail": { "subject": "입사 지원 완료 안내", "senderDomain": "saramin.co.kr", "ruleStatus": "지원 완료", "body": "사아자테크에 입사지원이 완료되었습니다. 지원 공고: [플랫폼개발팀] iOS 개발자 (경력 3년 이상) 지원일: 2027-01-02" },
-      "expected": { "company": "사아자테크", "roleTitle": "iOS 개발자 (경력 3년 이상)" }
+      "expected": { "company": "사아자테크", "roleTitle": "[플랫폼개발팀] iOS 개발자 (경력 3년 이상)" }
+    },
+    {
+      "id": "bracket-career",
+      "tags": ["대괄호 경력 표기 유지"],
+      "mail": { "subject": "입사 지원 완료 안내", "senderDomain": "saramin.co.kr", "ruleStatus": "지원 완료", "body": "자차카소프트에 입사지원이 완료되었습니다. 지원 공고: [경력] 백엔드 개발자 지원일: 2027-01-02" },
+      "expected": { "company": "자차카소프트", "roleTitle": "[경력] 백엔드 개발자" }
     },
     {
       "id": "bracket-company",
@@ -60,6 +66,18 @@
       "tags": ["제목 없음"],
       "mail": { "subject": "[버서어랩스] 서류 전형 결과 안내", "senderDomain": "greetinghr.com", "ruleStatus": "전형 진행중", "body": "버서어랩스 채용에 지원해 주셔서 감사합니다. 서류 전형에 합격하셨으며 면접 일정은 별도로 안내드리겠습니다." },
       "expected": { "company": "버서어랩스", "roleTitle": null }
+    },
+    {
+      "id": "announce-subject",
+      "tags": ["제목 없음", "결과 메일"],
+      "mail": { "subject": "[어저처랩] 2027 상반기 서류전형 합격자 발표", "senderDomain": "greetinghr.com", "ruleStatus": "전형 진행중", "body": "어저처랩 채용에 지원해 주셔서 감사합니다. 서류전형에 합격하셨음을 알려드립니다. 면접 일정은 별도로 안내드리겠습니다." },
+      "expected": { "company": "어저처랩", "roleTitle": null }
+    },
+    {
+      "id": "schedule-subject-body-title",
+      "tags": ["본문 제목 우선", "결과 메일"],
+      "mail": { "subject": "[커터퍼모바일] 1차 면접 일정", "senderDomain": "ninehire.com", "ruleStatus": "전형 진행중", "body": "커터퍼모바일에 지원해 주신 'Android 개발자 (경력 2년 이상)' 포지션의 1차 면접 일정을 안내드립니다." },
+      "expected": { "company": "커터퍼모바일", "roleTitle": "Android 개발자 (경력 2년 이상)" }
     }
   ]
 }
