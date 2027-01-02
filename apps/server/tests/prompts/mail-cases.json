@@ -15,9 +15,9 @@
     },
     {
       "id": "bracket-team",
-      "tags": ["대괄호 팀명 유지"],
+      "tags": ["대괄호 팀명 빼기"],
       "mail": { "subject": "입사 지원 완료 안내", "senderDomain": "saramin.co.kr", "ruleStatus": "지원 완료", "body": "사아자테크에 입사지원이 완료되었습니다. 지원 공고: [플랫폼개발팀] iOS 개발자 (경력 3년 이상) 지원일: 2027-01-02" },
-      "expected": { "company": "사아자테크", "roleTitle": "[플랫폼개발팀] iOS 개발자 (경력 3년 이상)" }
+      "expected": { "company": "사아자테크", "roleTitle": "iOS 개발자 (경력 3년 이상)" }
     },
     {
       "id": "bracket-company",

@@ -95,6 +95,7 @@ journalctl -u nextstep-web -u nextstep-api --since -10min | grep -i EACCES   # �
 | `sh scripts/distill-schedule.sh install\|uninstall\|status` | 이 Mac launchd에 예약 하나(`com.nextstep.distill`, 매일 01:55 = Mac 깨우는 시각, 로그인 때는 돌지 않음)를 등록: 08시 전이면 `caffeinate -i`로 `distill --scheduled`(지난 실행 6일 뒤에만 학습, 기록 `apps/server/.data/distill/distill.log`). 학습용 공고 모으기·분석은 홈서버 갱신과 실행기가 한다(`NEXTSTEP_TRAINING_EMAIL`) |
 | `pnpm --filter @nextstep/server eval:recommend` | 정답 사례(합성)의 공고 조건·지원자 사실을 로컬 AI로 추출하고 규칙으로 분류해 직무별 일치율·주입 사례·오판 근거를 출력(조정용 74건, `EVAL_SET=holdout`이면 검증용 20건) |
 | `pnpm --filter @nextstep/server build && node apps/server/tests/prompts/mail-eval.mjs` | 메일 해석 지시문을 합성 정답 사례(`tests/prompts/mail-cases.json`)에 로컬 AI로 돌려 공고 제목·회사가 메일에 적힌 그대로(서버 대조와 같은 정규화) 나오는지 건수로 출력 |
+| `pnpm --filter @nextstep/server build && node --env-file-if-exists=apps/server/.env.local apps/server/tests/prompts/ocr-eval.mjs [모델]` | 이미지 본문 조건 추출을 합성 정답 사례(`tests/prompts/ocr-cases.json`)에 로컬 AI로 돌려 원문·글자 인식 글(잡음 줄 빼기 전후)의 필수·우대 조건 일치 건수를 비교 |
 | `pnpm --filter @nextstep/server verify:saramin` | 사람인 여섯 직무 공개 검색 목록 1회·상세 3건 조회(요청 간 2.5초). 원문 없이 추출 결과·본문 길이·실패 구분만 출력 |
 | `pnpm --filter @nextstep/server verify:wanted` | 원티드 여섯 직무 공개 목록·상세 각 3건 조회 |
 | `pnpm --filter @nextstep/server verify:jumpit` | 점핏 개발 직무(프론트엔드·앱 개발·백엔드·QA) 공개 목록·상세 각 3건 조회. 원문 없이 추출 결과·본문 길이·실패만 출력 |

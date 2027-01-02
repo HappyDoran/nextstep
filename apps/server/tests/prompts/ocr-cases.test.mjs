@@ -15,7 +15,7 @@ test('글자 인식 사례가 유효하고 정답이 원문에 있다', () => {
     const cleaned = cleanOcrText(c.ocr);
     // 서버는 잡음 줄을 뺀 글이 100자 이상일 때만 조건을 뽑는다(sources/image-body.ts).
     assert.ok(cleaned.length >= 100, `${c.id} 잡음 줄 뺀 글 ${cleaned.length}자`);
-    for (const k of [...e.required.map(r => r.key), ...e.preferred, ...e.lost]) assert.ok(norm(c.clean).includes(norm(k)) || k === '앱 개발',`${c.id} ${k}가 원문에 없음`);
+    for (const k of [...e.required.map(r => r.key), ...e.preferred, ...e.lost]) assert.ok(norm(c.clean).includes(norm(k)), `${c.id} ${k}가 원문에 없음`);
     for (const k of e.lost) assert.ok(!norm(cleaned).includes(norm(k)), `${c.id} ${k}는 잡음 줄 빼기로 사라져야 함`);
     for (const k of e.forbidden) assert.ok(c.ocr.includes(k) && !c.clean.includes(k), `${c.id} ${k}는 오인식 글자여야 함`);
   }
