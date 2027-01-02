@@ -147,7 +147,7 @@ async function storeRequirements(db: DatabaseSync, deps: PipelineDeps, userId: s
   const need = send ? missingProviders(db, userId, postingId, ai.registeredProviders) : [];
   const input = postingTaskInput({ id: postingId, title: p.title, company: p.company, body: p.body });
   if (fresh && (isRemote(current?.provider) || !send)) { queuePosting(db, userId, postingId, input, need); return []; }
-  const primary = primaryProvider(db, userId, postingId, ai);
+  const primary = ai.providers.find(provider => need.includes(provider));
   if (primary) return queuePosting(db, userId, postingId, input, need, { provider: primary, fallbackAt: new Date(Date.now() + (deps.waitMs ?? POSTING_WAIT_MS)).toISOString() });
   if (!fresh) await extractLocal(db, deps, userId, postingId, { title: p.title, company: p.company, body: p.body }, counts);
   queuePosting(db, userId, postingId, input, need);
