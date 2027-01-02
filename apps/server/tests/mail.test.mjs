@@ -720,9 +720,19 @@ test('링크 없는 메일: 메일이 온 플랫폼의 같은 회사·같은 제
       assert.equal(db.prepare("SELECT status FROM applications WHERE id = 's'").get().status, '지원 완료');
       assert.equal(mail(5, '원티드', '[가상] 프론트엔드 엔지니어'), 'created');
       assert.equal(db.prepare("SELECT count(*) n FROM applications WHERE posting_url = 'https://www.wanted.co.kr/wd/2'").get().n, 1);
-      // 괄호를 떼면 둘이 맞으면 확인받는다.
-      post.run('p3', 'saramin', '3', userId, 'https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=3', '[다른팀] 프론트엔드 엔지니어 신입/경력 채용 (경력)');
-      assert.equal(mail(6, '사람인', '프론트엔드 엔지니어 신입/경력 채용'), 'review');
+      // 떼고 비교해 공고가 둘 맞으면 공고로는 정하지 않는다. 직무명이 같은 지원 건이 하나면 그 건에 붙이고, 없으면 새로 만들지 않고 확인받는다.
+      const xPost = db.prepare("INSERT INTO postings (id, source, source_id, owner_user_id, url, title, company, always_hire, careers, acquired_by, checked_at) VALUES (?, 'saramin', ?, ?, ?, ?, '엑스랩', 0, '[]', 'personal', '2027-01-01')");
+      xPost.run('x1', 'x1', userId, 'https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=91', '[A팀] 백엔드 엔지니어');
+      xPost.run('x2', 'x2', userId, 'https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=92', '[B팀] 백엔드 엔지니어');
+      const xMail = (i, roleTitle) => {
+        db.prepare("INSERT INTO mail_messages (id, user_id, provider, message_key, received_at, subject, platform, classification, outcome, processed_at) VALUES (?, ?, 'naver', ?, NULL, '지원 완료', '사람인', '지원 완료', 'unlinked', '2027-01-02')").run(`x${i}`, userId, `<x${i}>`);
+        return applyInterpretation(db, { id: `x${i}`, userId, messageKey: `<x${i}>`, subject: '지원 완료', receivedAt: null, verdict: { status: '지원 완료', evidence: null, platform: '사람인', postingKeys: [] } }, { isRecruiting: true, company: '엑스랩', roleTitle, status: '지원 완료', confidence: 'high' });
+      };
+      assert.equal(xMail(1, '백엔드 엔지니어'), 'review');
+      assert.equal(db.prepare("SELECT count(*) n FROM applications WHERE company = '엑스랩'").get().n, 0);
+      db.prepare("INSERT INTO applications (id, user_id, company, role_title, status, created_at, updated_at) VALUES ('x', ?, '엑스랩', '백엔드 엔지니어', '미지원', '2027-01-01', '2027-01-01')").run(userId);
+      assert.equal(xMail(2, '백엔드 엔지니어'), 'applied');
+      assert.equal(db.prepare("SELECT status FROM applications WHERE id = 'x'").get().status, '지원 완료');
     } finally { db.close(); }
   } finally { await s.done(); }
 });

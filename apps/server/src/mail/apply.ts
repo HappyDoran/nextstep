@@ -160,11 +160,12 @@ export function applyInterpretation(db: DatabaseSync, msg: StoredMessage, interp
     .filter(p => sameCompany(p.company, interp.company!)) : [];
   let posts = companyPosts.filter(p => normalizeName(p.title) === role);
   // 로컬 모델이 앞 [팀명]·끝 (괄호)를 빠뜨리거나 사용자가 짧게 적는 경우가 있어(2027-01-02 실제 해석 2/7), 정확 일치가 없으면 양쪽에서 떼고 한 번 더 비교한다.
-  // 여러 건이 맞으면 어느 공고인지 모르므로 확인받는다.
+  // 여러 건이 맞으면 어느 공고인지 모르므로 공고로는 정하지 않고, 아래 지원 건 직무명 비교로도 못 정하면 확인받는다.
+  let ambiguousPosts = false;
   if (posts.length === 0) {
     const bare = bareTitle(interp.roleTitle);
     posts = bare.length >= 2 ? companyPosts.filter(p => bareTitle(p.title) === bare) : [];
-    if (posts.length > 1) return requestReview(db, verdictMsg, '연결 불명', hint);
+    if (posts.length > 1) { ambiguousPosts = true; posts = []; }
   }
   if (posts.length === 1) {
     const linked = apps.filter(a => a.posting_url === posts[0]!.url);
@@ -179,7 +180,7 @@ export function applyInterpretation(db: DatabaseSync, msg: StoredMessage, interp
     && (normalizeName(apps[0]!.role_title).includes(role) || role.includes(normalizeName(apps[0]!.role_title)));
   if (contained) return applyToApplication(db, verdictMsg, apps[0]!);
   // 다른 플랫폼 지원 건만 있어도 새로 만들지 않고 확인받는다.
-  if (exact.length > 1 || all.length > 0) return requestReview(db, verdictMsg, '연결 불명', hint);
+  if (exact.length > 1 || all.length > 0 || ambiguousPosts) return requestReview(db, verdictMsg, '연결 불명', hint);
   // 결과만 있어도 회사·직무·결과가 명확하면 지원 건을 만든다. 실제 지원일은 만들지 않는다.
   const appId = randomUUID();
   const at = now();
